@@ -1,33 +1,27 @@
 "use client";
 
+import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { apiFetch, AuthTokens, setStoredTokens } from "@/lib/api";
+import { authApi, setStoredTokens } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      const tokens = await apiFetch<AuthTokens>("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
+  const loginMutation = useMutation({
+    mutationFn: authApi.login,
+    onSuccess: (tokens) => {
       setStoredTokens(tokens);
       router.push("/profile");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Помилка входу");
-    } finally {
-      setLoading(false);
-    }
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    loginMutation.mutate({ email, password });
   };
 
   return (
@@ -36,9 +30,9 @@ export default function LoginPage() {
         <h1 className="text-xl font-bold mb-1">Вхід у Spring Box</h1>
         <p className="text-sm text-gray-500 mb-6">Введіть email та пароль</p>
 
-        {error && (
+        {loginMutation.error && (
           <div className="mb-4 p-3 rounded bg-red-50 text-red-700 text-sm border border-red-200">
-            {error}
+            {loginMutation.error.message}
           </div>
         )}
 
@@ -65,10 +59,10 @@ export default function LoginPage() {
           </div>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loginMutation.isPending}
             className="w-full py-2.5 rounded-lg bg-[#00a046] hover:bg-[#008a3c] text-white font-medium text-sm disabled:opacity-50"
           >
-            {loading ? "Вхід..." : "Увійти"}
+            {loginMutation.isPending ? "Вхід..." : "Увійти"}
           </button>
         </form>
 

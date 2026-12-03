@@ -1,18 +1,14 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
+import { sellerApi } from "@/lib/api";
 
 export default function SellerPage() {
-  const [data, setData] = useState<{ status: string; message: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    apiFetch<{ status: string; message: string }>("/seller/dashboard")
-      .then(setData)
-      .catch((e) => setError(e instanceof Error ? e.message : "Доступ заборонено"));
-  }, []);
+  const dashboardQuery = useQuery({
+    queryKey: ["seller", "dashboard"],
+    queryFn: sellerApi.getDashboard,
+  });
 
   return (
     <div className="max-w-3xl mx-auto p-6">
@@ -21,10 +17,14 @@ export default function SellerPage() {
       </Link>
       <div className="mt-4 bg-white rounded-xl border border-gray-200 p-6">
         <h1 className="text-xl font-bold mb-2">Кабінет продавця</h1>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        {data && (
+        {dashboardQuery.isLoading && <p className="text-sm text-gray-500">Завантаження...</p>}
+        {dashboardQuery.error && (
+          <p className="text-sm text-red-600">{dashboardQuery.error.message}</p>
+        )}
+        {dashboardQuery.data && (
           <p className="text-sm text-gray-700">
-            Статус: <strong className="text-[#00a046]">{data.status}</strong> — {data.message}
+            Статус: <strong className="text-[#00a046]">{dashboardQuery.data.status}</strong> —{" "}
+            {dashboardQuery.data.message}
           </p>
         )}
       </div>

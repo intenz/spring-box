@@ -16,6 +16,33 @@ export interface AuthTokens {
   expiresIn: number;
 }
 
+export interface RegisterPayload {
+  email: string;
+  password: string;
+  fullName: string;
+  role: Role;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface ApiResult<T> {
+  data: T | null;
+  error: string | null;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api/v1";
 
@@ -32,6 +59,16 @@ export function setStoredTokens(tokens: AuthTokens) {
 export function clearStoredTokens() {
   localStorage.removeItem("springbox_access_token");
   localStorage.removeItem("springbox_refresh_token");
+}
+
+function parseErrorMessage(rawText: string, status: number): string {
+  if (!rawText) return `HTTP ${status}`;
+  try {
+    const parsed = JSON.parse(rawText) as { detail?: string; message?: string; error?: string };
+    return parsed.detail || parsed.message || parsed.error || rawText;
+  } catch {
+    return rawText;
+  }
 }
 
 export async function apiFetch<T>(
@@ -54,10 +91,64 @@ export async function apiFetch<T>(
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(text || `HTTP ${res.status}`);
+    throw new ApiError(res.status, parseErrorMessage(text, res.status));
   }
   if (res.status === 204) {
     return undefined as T;
   }
   return res.json();
 }
+
+/**
+ * Wraps any async API call so UI components don't need repetitive try/catch blocks.
+ */
+export async function safeCall<T>(
+  fn: () => Promise<T>,
+  fallbackMessage = "Сталася помилка запиту"
+): Promise<ApiResult<T>> {
+  try {
+    const data = await fn();
+    return { data, error: null };
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err.message : fallbackMessage,
+    };
+  }
+}
+
+export const authApi = {
+  register: (payload: RegisterPayload) =>
+    apiFetch<UserProfile>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  login: (payload: LoginPayload) =>
+    apiFetch<AuthTokens>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+};
+
+export const usersApi = {
+  getMe: () => apiFetch<UserProfile>("/users/me"),
+  updateMe: (fullName: string) =>
+    apiFetch<UserProfile>("/users/me", {
+      method: "PATCH",
+      body: JSON.stringify({ fullName }),
+    }),
+};
+
+export const sellerApi = {
+  getDashboard: () =>
+    apiFetch<{ status: string; message: string }>("/seller/dashboard"),
+};
+
+export const adminApi = {
+  listUsers: () => apiFetch<{ content: UserProfile[] }>("/admin/users"),
+  updateRole: (id: string, role: Role) =>
+    apiFetch<UserProfile>(`/admin/users/${id}/role`, {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    }),
+};

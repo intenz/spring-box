@@ -1,9 +1,10 @@
 "use client";
 
+import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { apiFetch, Role, UserProfile } from "@/lib/api";
+import { authApi, Role } from "@/lib/api";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -11,24 +12,17 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<Role>("BUYER");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      await apiFetch<UserProfile>("/auth/register", {
-        method: "POST",
-        body: JSON.stringify({ email, password, fullName, role }),
-      });
+  const registerMutation = useMutation({
+    mutationFn: authApi.register,
+    onSuccess: () => {
       router.push("/login");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Помилка реєстрації");
-    } finally {
-      setLoading(false);
-    }
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    registerMutation.mutate({ email, password, fullName, role });
   };
 
   return (
@@ -37,9 +31,9 @@ export default function RegisterPage() {
         <h1 className="text-xl font-bold mb-1">Реєстрація в Spring Box</h1>
         <p className="text-sm text-gray-500 mb-6">Оберіть роль: Покупець або Продавець</p>
 
-        {error && (
+        {registerMutation.error && (
           <div className="mb-4 p-3 rounded bg-red-50 text-red-700 text-sm border border-red-200">
-            {error}
+            {registerMutation.error.message}
           </div>
         )}
 
@@ -88,10 +82,10 @@ export default function RegisterPage() {
           </div>
           <button
             type="submit"
-            disabled={loading}
+            disabled={registerMutation.isPending}
             className="w-full py-2.5 rounded-lg bg-[#00a046] hover:bg-[#008a3c] text-white font-medium text-sm disabled:opacity-50"
           >
-            {loading ? "Реєстрація..." : "Створити акаунт"}
+            {registerMutation.isPending ? "Реєстрація..." : "Створити акаунт"}
           </button>
         </form>
 

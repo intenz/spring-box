@@ -34,8 +34,17 @@ build/
 
 
 ### Frontend (Next.js) ###
-frontend/node_modules/
-frontend/.next/
-frontend/out/
+**/node_modules/
+**/.next/
+**/out/
+**/.turbo/
+**/dist/
+**/coverage/
 .env
 .env.local
+.env.*.local
+
+### OS & Logs ###
+.DS_Store
+*.log
+npm-debug.log*

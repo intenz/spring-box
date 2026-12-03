@@ -23,6 +23,17 @@ export interface RegisterPayload {
   role: Role;
 }
 
+export interface RegisterResponse {
+  email: string;
+  role: Role;
+  requiresConfirmation: boolean;
+}
+
+export interface ConfirmEmailPayload {
+  email: string;
+  code: string;
+}
+
 export interface LoginPayload {
   email: string;
   password: string;
@@ -119,7 +130,12 @@ export async function safeCall<T>(
 
 export const authApi = {
   register: (payload: RegisterPayload) =>
-    apiFetch<UserProfile>("/auth/register", {
+    apiFetch<RegisterResponse>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  confirm: (payload: ConfirmEmailPayload) =>
+    apiFetch<{ email: string; confirmed: boolean }>("/auth/confirm", {
       method: "POST",
       body: JSON.stringify(payload),
     }),

@@ -69,7 +69,7 @@ CREATE INDEX idx_users_role ON users(role);
 ## 5. Frontend (`frontend/`)
 - **Стек:** Next.js 15 + React 19 + TypeScript + Tailwind CSS + **TanStack Query (`@tanstack/react-query`)**.
 - **Взаємодія:** усі запити йдуть через типізований клієнт `src/lib/api.ts` (`authApi`, `usersApi`, `sellerApi`, `adminApi`) на `NEXT_PUBLIC_API_BASE_URL=http://localhost:8080/api/v1` (API Gateway), а стани `isLoading`, `error`, кешування та інвалідація керуються через `useQuery` / `useMutation` (`QueryProvider` у `app/layout.tsx`) без ручних `try/catch` у компонентах.
-- **Сторінки:** `/`, `/register`, `/login`, `/profile`, `/seller` (захищена `SELLER`/`ADMIN`), `/admin` (захищена `ADMIN`).
+- **Сторінки:** `/`, `/register`, `/confirm`, `/login`, `/profile`, `/seller` (захищена `SELLER`/`ADMIN`), `/admin` (захищена `ADMIN`).
 
 ---
 

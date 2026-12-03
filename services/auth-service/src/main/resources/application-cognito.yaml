@@ -1,0 +1,14 @@
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://cognito-idp.${AWS_REGION:eu-north-1}.amazonaws.com/${COGNITO_USER_POOL_ID}
+
+app:
+  aws:
+    region: ${AWS_REGION:eu-north-1}
+    cognito:
+      enabled: true
+      user-pool-id: ${COGNITO_USER_POOL_ID}
+      client-id: ${COGNITO_APP_CLIENT_ID}

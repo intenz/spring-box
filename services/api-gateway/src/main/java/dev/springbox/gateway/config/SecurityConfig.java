@@ -4,9 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
@@ -50,10 +50,11 @@ public class SecurityConfig {
     }
 
     /**
-     * Fallback decoder for local development/tests when AWS Cognito issuer-uri is not yet configured.
+     * [LOCAL / TEST MODE ONLY]
+     * Fallback HS256 decoder when the {@code cognito} profile is NOT active.
      */
     @Bean
-    @ConditionalOnMissingBean(ReactiveJwtDecoder.class)
+    @Profile("!cognito")
     public ReactiveJwtDecoder localFallbackJwtDecoder(
             @Value("${app.security.local-jwt-secret:springbox-local-dev-secret-key-min-32-bytes!}") String secret
     ) {

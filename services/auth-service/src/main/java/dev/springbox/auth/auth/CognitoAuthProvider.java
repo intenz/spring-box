@@ -2,9 +2,11 @@ package dev.springbox.auth.auth;
 
 import dev.springbox.auth.auth.dto.AuthTokensResource;
 import dev.springbox.auth.auth.dto.ConfirmEmailRequest;
+import dev.springbox.auth.auth.dto.ForgotPasswordRequest;
 import dev.springbox.auth.auth.dto.LoginRequest;
 import dev.springbox.auth.auth.dto.RegisterRequest;
 import dev.springbox.auth.auth.dto.RegisterResponse;
+import dev.springbox.auth.auth.dto.ResetPasswordRequest;
 import dev.springbox.auth.user.Role;
 import dev.springbox.auth.user.UserEntity;
 import dev.springbox.auth.user.UserRepository;
@@ -29,6 +31,7 @@ import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityPr
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AttributeType;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AuthFlowType;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.CognitoIdentityProviderException;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.ConfirmForgotPasswordRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.ConfirmSignUpRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.InitiateAuthRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.SignUpRequest;
@@ -172,6 +175,40 @@ public class CognitoAuthProvider implements AuthProvider {
             );
         } catch (CognitoIdentityProviderException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.awsErrorDetails().errorMessage(), ex);
+        }
+    }
+
+    @Override
+    public void forgotPassword(ForgotPasswordRequest request) {
+        try {
+            var builder = software.amazon.awssdk.services.cognitoidentityprovider.model.ForgotPasswordRequest.builder()
+                    .clientId(clientId)
+                    .username(request.email());
+            String secretHash = computeSecretHash(request.email());
+            if (secretHash != null) {
+                builder.secretHash(secretHash);
+            }
+            cognitoClient.forgotPassword(builder.build());
+        } catch (CognitoIdentityProviderException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.awsErrorDetails().errorMessage(), ex);
+        }
+    }
+
+    @Override
+    public void resetPassword(ResetPasswordRequest request) {
+        try {
+            var builder = ConfirmForgotPasswordRequest.builder()
+                    .clientId(clientId)
+                    .username(request.email())
+                    .confirmationCode(request.code())
+                    .password(request.newPassword());
+            String secretHash = computeSecretHash(request.email());
+            if (secretHash != null) {
+                builder.secretHash(secretHash);
+            }
+            cognitoClient.confirmForgotPassword(builder.build());
+        } catch (CognitoIdentityProviderException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.awsErrorDetails().errorMessage(), ex);
         }
     }
 

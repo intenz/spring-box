@@ -8,9 +8,11 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import dev.springbox.auth.auth.dto.AuthTokensResource;
 import dev.springbox.auth.auth.dto.ConfirmEmailRequest;
+import dev.springbox.auth.auth.dto.ForgotPasswordRequest;
 import dev.springbox.auth.auth.dto.LoginRequest;
 import dev.springbox.auth.auth.dto.RegisterRequest;
 import dev.springbox.auth.auth.dto.RegisterResponse;
+import dev.springbox.auth.auth.dto.ResetPasswordRequest;
 import dev.springbox.auth.user.Role;
 import dev.springbox.auth.user.UserEntity;
 import dev.springbox.auth.user.UserRepository;
@@ -45,6 +47,7 @@ public class LocalDevAuthProvider implements AuthProvider {
     private final UserRepository userRepository;
     private final byte[] jwtSecretBytes;
     private final Map<String, String> localPasswords = new ConcurrentHashMap<>();
+    private final Map<String, String> localResetCodes = new ConcurrentHashMap<>();
 
     public LocalDevAuthProvider(
             UserRepository userRepository,
@@ -110,6 +113,24 @@ public class LocalDevAuthProvider implements AuthProvider {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
         String token = signJwt(user);
         return new AuthTokensResource(token, token, refreshToken, TOKEN_TTL_SECONDS);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void forgotPassword(ForgotPasswordRequest request) {
+        userRepository.findByEmail(request.email())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        localResetCodes.put(request.email(), "000000");
+    }
+
+    @Override
+    public void resetPassword(ResetPasswordRequest request) {
+        String expectedCode = localResetCodes.get(request.email());
+        if (expectedCode == null || !expectedCode.equals(request.code())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid reset code");
+        }
+        localPasswords.put(request.email(), request.newPassword());
+        localResetCodes.remove(request.email());
     }
 
     private String signJwt(UserEntity user) {

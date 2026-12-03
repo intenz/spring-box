@@ -66,12 +66,14 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="text-sm text-gray-600 mt-4 text-center">
-          Немає акаунту?{" "}
+        <div className="flex items-center justify-between text-sm text-gray-600 mt-4">
+          <Link href="/forgot-password" className="text-[#00a046] hover:underline">
+            Забули пароль?
+          </Link>
           <Link href="/register" className="text-[#00a046] font-medium hover:underline">
             Зареєструватися
           </Link>
-        </p>
+        </div>
       </div>
     </div>
   );

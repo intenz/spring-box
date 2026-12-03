@@ -59,6 +59,8 @@ CREATE INDEX idx_users_role ON users(role);
 | `POST` | `/api/v1/auth/confirm` | Public | Підтвердження email кодом з Cognito |
 | `POST` | `/api/v1/auth/login` | Public | Логін через Cognito, повертає `accessToken`, `idToken`, `refreshToken` |
 | `POST` | `/api/v1/auth/refresh` | Public | Оновлення `accessToken` за `refreshToken` |
+| `POST` | `/api/v1/auth/forgot-password` | Public | Надсилання коду скидання пароля на email |
+| `POST` | `/api/v1/auth/reset-password` | Public | Підтвердження коду та встановлення нового пароля |
 
 ### Захищені Users / RBAC-ендпоінти (`auth-service`)
 | Метод | Шлях | Доступ | Опис |
@@ -73,7 +75,7 @@ CREATE INDEX idx_users_role ON users(role);
 ## 5. Frontend (`frontend/`)
 - **Стек:** Next.js 15 + React 19 + TypeScript + Tailwind CSS + **TanStack Query (`@tanstack/react-query`)**.
 - **Взаємодія:** усі запити йдуть через типізований клієнт `src/lib/api.ts` (`authApi`, `usersApi`, `sellerApi`, `adminApi`) на `NEXT_PUBLIC_API_BASE_URL=http://localhost:8080/api/v1` (API Gateway), а стани `isLoading`, `error`, кешування та інвалідація керуються через `useQuery` / `useMutation` (`QueryProvider` у `app/layout.tsx`) без ручних `try/catch` у компонентах.
-- **Сторінки:** `/`, `/register`, `/confirm`, `/login`, `/profile`, `/seller` (захищена `SELLER`/`ADMIN`), `/admin` (захищена `ADMIN`).
+- **Сторінки:** `/`, `/register`, `/confirm`, `/login`, `/forgot-password`, `/profile`, `/seller` (захищена `SELLER`/`ADMIN`), `/admin` (захищена `ADMIN`).
 
 ---
 

@@ -34,6 +34,12 @@ export interface ConfirmEmailPayload {
   code: string;
 }
 
+export interface ResetPasswordPayload {
+  email: string;
+  code: string;
+  newPassword: string;
+}
+
 export interface LoginPayload {
   email: string;
   password: string;
@@ -141,6 +147,16 @@ export const authApi = {
     }),
   login: (payload: LoginPayload) =>
     apiFetch<AuthTokens>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  forgotPassword: (email: string) =>
+    apiFetch<void>("/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (payload: ResetPasswordPayload) =>
+    apiFetch<void>("/auth/reset-password", {
       method: "POST",
       body: JSON.stringify(payload),
     }),

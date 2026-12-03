@@ -1,0 +1,30 @@
+# Журнал навчання — Spring Box
+
+Цей файл фіксує вивчені технології, архітектурні паттерни та практичні кроки по кожному етапу (спеці) проєкту **Spring Box**.
+
+---
+
+## Етап 0: Підготовка проєкту та AWS Agent Toolkit
+- **Підхід:** Spec-Driven Development (SDD) — спочатку фіксуємо специфікацію (контракти, БД, критерії приймання), оновлюємо її статус (`Pending Release` → `In Progress` → `Released`), і лише потім пишемо код.
+- **Інфраструктура та інструменти:**
+  - Ініціалізація Git-репозиторію для версіонування з першого кроку.
+  - Підготовка до роботи з **AWS Free Plan** ($100 стартових кредитів, обмеження без списання реальних коштів) у регіоні `eu-north-1`.
+  - Встановлення `uv` та **AWS CLI v2** для підключення **Agent Toolkit for AWS**.
+
+---
+
+## Етап 1: Мікросервісний фундамент — API Gateway, Auth Service, RBAC та React
+- **Специфікація:** `specs/stage-1-auth-rbac.md`
+- **Статус:** In Progress (реалізовано локальний dev-контур, очікує підключення AWS Cognito)
+- **Технології:** Java 27, Spring Boot 4.2, Spring Cloud Gateway (WebFlux), Spring Security (OAuth2 Resource Server / JWT), PostgreSQL (`auth_db`), Flyway, AWS Cognito SDK, Next.js 15 + TypeScript + Tailwind CSS, H2 (PostgreSQL mode для тестів).
+- **Паттерни:**
+  - *Microservices & Database-per-Service* — винесення `auth-service` (`:8081`) в окремий сервіс зі своєю БД `auth_db`.
+  - *API Gateway / BFF Pattern* — єдина точка входу (`api-gateway` на `:8080`), централізована валідація JWT, маршрутизація та CORS.
+  - *Layered Architecture* — чітке розділення `Controller → Resource/DTO (Java records) → Service → Repository → Entity`.
+  - *RBAC (Role-Based Access Control)* — розмежування доступу для ролей `BUYER`, `SELLER`, `ADMIN` через `@PreAuthorize`.
+  - *Stateless JWT Authentication & JIT Provisioning* — перевірка JWT без сесій та автоматичне створення профілю в БД при першому вході.
+- **Кроки та нотатки:**
+  - Створено Maven multi-module (`pom.xml`), `services/api-gateway` та `services/auth-service`.
+  - Налаштовано Flyway-міграцію `V1__init_users_rbac.sql` (з сумісним синтаксисом `TIMESTAMP WITH TIME ZONE` для PostgreSQL та H2).
+  - Реалізовано `frontend/` на Next.js 15 + Tailwind CSS у стилі Rozetka (`/`, `/login`, `/register`, `/profile`, `/seller`, `/admin`).
+  - Пройдено інтеграційні тести `ApiGatewaySecurityTest` (2/2) та `AuthRbacIntegrationTest` (4/4), а також `next build`.

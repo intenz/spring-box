@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+:root {
+  --brand-green: #00a046;
+  --brand-dark: #221f1f;
+  --surface: #f5f5f5;
+}
+
+body {
+  background-color: var(--surface);
+  color: #1f2937;
+}

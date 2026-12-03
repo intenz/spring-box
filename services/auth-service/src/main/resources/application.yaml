@@ -1,0 +1,32 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: ${AUTH_DB_URL:jdbc:postgresql://localhost:5432/auth_db}
+    username: ${AUTH_DB_USER:auth_user}
+    password: ${AUTH_DB_PASSWORD:auth_secret}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+app:
+  aws:
+    region: ${AWS_REGION:eu-north-1}
+    cognito:
+      enabled: ${COGNITO_ENABLED:false}
+      user-pool-id: ${COGNITO_USER_POOL_ID:}
+      client-id: ${COGNITO_APP_CLIENT_ID:}
+  security:
+    local-jwt-secret: ${LOCAL_JWT_SECRET:springbox-local-dev-secret-key-min-32-bytes!}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

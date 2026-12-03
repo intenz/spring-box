@@ -26,7 +26,7 @@ export interface RegisterPayload {
 export interface RegisterResponse {
   email: string;
   role: Role;
-  requiresConfirmation: boolean;
+  confirmationRequired: boolean;
 }
 
 export interface ConfirmEmailPayload {

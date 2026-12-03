@@ -12,3 +12,4 @@ app:
       enabled: true
       user-pool-id: ${COGNITO_USER_POOL_ID}
       client-id: ${COGNITO_APP_CLIENT_ID}
+      client-secret: ${COGNITO_APP_CLIENT_SECRET:}

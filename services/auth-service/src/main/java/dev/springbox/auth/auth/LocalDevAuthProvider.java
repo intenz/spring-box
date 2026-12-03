@@ -29,6 +29,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * [LOCAL / TEST MODE ONLY]
+ * Активний за замовчуванням (коли {@code app.aws.cognito.enabled=false}).
+ * Зберігає користувачів у локальній PostgreSQL ({@code auth_db}) та підписує JWT локально (HS256)
+ * без викликів до AWS Cognito — зручно для офлайн-розробки та автотестів.
+ * Для продакшну / реального AWS перемикайтеся на профіль {@code cognito} ({@link CognitoAuthProvider}).
+ */
 @Service
 @ConditionalOnProperty(name = "app.aws.cognito.enabled", havingValue = "false", matchIfMissing = true)
 public class LocalDevAuthProvider implements AuthProvider {

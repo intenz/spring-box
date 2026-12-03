@@ -16,7 +16,7 @@ export default function RegisterPage() {
   const registerMutation = useMutation({
     mutationFn: authApi.register,
     onSuccess: (res) => {
-      if (res.requiresConfirmation) {
+      if (res.confirmationRequired) {
         router.push(`/confirm?email=${encodeURIComponent(res.email)}`);
       } else {
         router.push("/login");

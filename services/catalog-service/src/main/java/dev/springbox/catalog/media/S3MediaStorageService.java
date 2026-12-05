@@ -1,0 +1,61 @@
+package dev.springbox.catalog.media;
+
+import dev.springbox.catalog.product.MediaType;
+import java.time.Duration;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
+
+/**
+ * [AWS S3 MODE]
+ * Генерує тимчасові Pre-signed PUT URL для прямого завантаження фото/відео з Next.js в AWS S3
+ * (паттерн Handling Large Blobs).
+ */
+@Service
+@ConditionalOnProperty(name = "app.aws.s3.enabled", havingValue = "true")
+public class S3MediaStorageService implements MediaStorageService {
+
+    private static final long EXPIRES_SECONDS = 600L;
+
+    private final S3Presigner presigner;
+    private final String bucket;
+    private final String region;
+
+    public S3MediaStorageService(
+            @Value("${app.aws.region:eu-north-1}") String region,
+            @Value("${app.aws.s3.bucket}") String bucket
+    ) {
+        this.region = region;
+        this.bucket = bucket;
+        this.presigner = S3Presigner.builder()
+                .region(Region.of(region))
+                .build();
+    }
+
+    @Override
+    public PresignResult generateUploadUrl(String fileName, String contentType, MediaType mediaType) {
+        String safeName = fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
+        String folder = mediaType == MediaType.VIDEO ? "videos" : "images";
+        String key = "products/" + folder + "/" + UUID.randomUUID() + "-" + safeName;
+
+        PutObjectRequest objectRequest = PutObjectRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .contentType(contentType)
+                .build();
+
+        var presignRequest = PutObjectPresignRequest.builder()
+                .signatureDuration(Duration.ofSeconds(EXPIRES_SECONDS))
+                .putObjectRequest(objectRequest)
+                .build();
+
+        String uploadUrl = presigner.presignPutObject(presignRequest).url().toString();
+        String publicUrl = "https://" + bucket + ".s3." + region + ".amazonaws.com/" + key;
+        return new PresignResult(key, uploadUrl, publicUrl, EXPIRES_SECONDS);
+    }
+}

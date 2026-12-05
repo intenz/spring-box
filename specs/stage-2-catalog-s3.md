@@ -1,6 +1,6 @@
 # Специфікація Етапу 2: Catalog Service, Категорії, Сегменти та Handling Large Blobs (AWS S3)
 
-**Статус:** Pending Release  
+**Статус:** In Progress  
 **Архітектура:** Мікросервісна (`services/api-gateway` + `services/catalog-service` + `frontend`)  
 **Порт сервісу:** `8082`  
 **База даних:** PostgreSQL `catalog_db` (Database-per-Service + Flyway)

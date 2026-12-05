@@ -1,0 +1,74 @@
+package dev.springbox.catalog.dto;
+
+import dev.springbox.catalog.product.MediaType;
+import dev.springbox.catalog.product.ProductEntity;
+import dev.springbox.catalog.product.ProductMediaEntity;
+import dev.springbox.catalog.product.ProductStatus;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public final class CatalogDtos {
+
+    private CatalogDtos() {
+    }
+
+    public record CategoryResource(UUID id, UUID segmentId, String name, String slug, int sortOrder) {
+    }
+
+    public record SegmentResource(UUID id, String name, String slug, int sortOrder, List<CategoryResource> categories) {
+    }
+
+    public record ProductMediaResource(UUID id, String s3Key, String url, MediaType mediaType, boolean isMain, int sortOrder) {
+        public static ProductMediaResource from(ProductMediaEntity entity) {
+            return new ProductMediaResource(
+                    entity.getId(),
+                    entity.getS3Key(),
+                    entity.getUrl(),
+                    entity.getMediaType(),
+                    entity.isMain(),
+                    entity.getSortOrder()
+            );
+        }
+    }
+
+    public record ProductResource(
+            UUID id,
+            String sellerSub,
+            UUID categoryId,
+            String title,
+            String slug,
+            String description,
+            BigDecimal price,
+            String currency,
+            int stockQuantity,
+            Map<String, String> attributes,
+            ProductStatus status,
+            List<ProductMediaResource> media,
+            Instant createdAt
+    ) {
+        public static ProductResource from(
+                ProductEntity entity,
+                Map<String, String> attributes,
+                List<ProductMediaEntity> mediaEntities
+        ) {
+            return new ProductResource(
+                    entity.getId(),
+                    entity.getSellerSub(),
+                    entity.getCategoryId(),
+                    entity.getTitle(),
+                    entity.getSlug(),
+                    entity.getDescription(),
+                    entity.getPrice(),
+                    entity.getCurrency(),
+                    entity.getStockQuantity(),
+                    attributes,
+                    entity.getStatus(),
+                    mediaEntities.stream().map(ProductMediaResource::from).toList(),
+                    entity.getCreatedAt()
+            );
+        }
+    }
+}

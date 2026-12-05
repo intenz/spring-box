@@ -1,31 +1,54 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Search, ShoppingCart, User, Shield, Store, LogOut } from "lucide-react";
-import { apiFetch, clearStoredTokens, getStoredToken, UserProfile } from "@/lib/api";
-
-const DEMO_CATEGORIES = [
-  "Ноутбуки та комп'ютери",
-  "Смартфони, ТВ і електроніка",
-  "Товари для геймерів",
-  "Побутова техніка",
-  "Товари для дому",
-];
+import {
+  catalogApi,
+  clearStoredTokens,
+  getStoredToken,
+  usersApi,
+} from "@/lib/api";
 
 export default function HomePage() {
-  const [user, setUser] = useState<UserProfile | null>(null);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | undefined>();
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState<string | undefined>();
 
-  useEffect(() => {
-    if (!getStoredToken()) return;
-    apiFetch<UserProfile>("/users/me")
-      .then(setUser)
-      .catch(() => clearStoredTokens());
-  }, []);
+  const hasToken = Boolean(getStoredToken());
+
+  const userQuery = useQuery({
+    queryKey: ["users", "me"],
+    queryFn: usersApi.getMe,
+    enabled: hasToken,
+    retry: false,
+  });
+
+  const segmentsQuery = useQuery({
+    queryKey: ["catalog", "segments"],
+    queryFn: catalogApi.listSegments,
+  });
+
+  const productsQuery = useQuery({
+    queryKey: ["catalog", "products", selectedCategoryId, searchQuery],
+    queryFn: () =>
+      catalogApi.listProducts({
+        categoryId: selectedCategoryId,
+        q: searchQuery,
+      }),
+  });
+
+  const user = userQuery.data ?? null;
 
   const handleLogout = () => {
     clearStoredTokens();
-    setUser(null);
+    window.location.reload();
+  };
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSearchQuery(searchInput.trim() || undefined);
   };
 
   return (
@@ -38,17 +61,22 @@ export default function HomePage() {
             <span>Spring Box</span>
           </Link>
 
-          <div className="flex-1 max-w-2xl mx-4 hidden sm:flex">
+          <form onSubmit={handleSearch} className="flex-1 max-w-2xl mx-4 hidden sm:flex">
             <input
               type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Я шукаю..."
               className="w-full px-4 py-2 rounded-l bg-white text-gray-900 text-sm focus:outline-none"
             />
-            <button className="bg-[#00a046] hover:bg-[#008a3c] px-5 py-2 rounded-r text-sm font-medium flex items-center gap-1.5">
+            <button
+              type="submit"
+              className="bg-[#00a046] hover:bg-[#008a3c] px-5 py-2 rounded-r text-sm font-medium flex items-center gap-1.5"
+            >
               <Search className="w-4 h-4" />
               Знайти
             </button>
-          </div>
+          </form>
 
           <nav className="ml-auto flex items-center gap-3 text-sm">
             {user ? (
@@ -108,43 +136,113 @@ export default function HomePage() {
 
       {/* Main Layout */}
       <main className="max-w-7xl w-full mx-auto px-4 py-6 grid grid-cols-1 md:grid-cols-4 gap-6 flex-1">
-        <aside className="bg-white rounded-lg border border-gray-200 p-4 h-fit">
-          <h2 className="font-semibold text-gray-800 mb-3">Каталог (Етап 2)</h2>
-          <ul className="space-y-2 text-sm text-gray-600">
-            {DEMO_CATEGORIES.map((cat) => (
-              <li
-                key={cat}
-                className="px-2 py-1.5 rounded hover:bg-green-50 hover:text-[#00a046] cursor-pointer"
+        <aside className="bg-white rounded-lg border border-gray-200 p-4 h-fit space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold text-gray-800">Каталог товарів</h2>
+            {selectedCategoryId && (
+              <button
+                onClick={() => setSelectedCategoryId(undefined)}
+                className="text-xs text-[#00a046] hover:underline"
               >
-                {cat}
-              </li>
-            ))}
-          </ul>
+                Усі
+              </button>
+            )}
+          </div>
+
+          {segmentsQuery.isLoading && (
+            <p className="text-xs text-gray-400">Завантаження категорій...</p>
+          )}
+
+          {(segmentsQuery.data ?? []).map((seg) => (
+            <div key={seg.id} className="space-y-1">
+              <div className="text-xs font-semibold uppercase tracking-wide text-gray-400 px-2">
+                {seg.name}
+              </div>
+              <ul className="space-y-1 text-sm text-gray-700">
+                {seg.categories.map((cat) => (
+                  <li key={cat.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategoryId(cat.id)}
+                      className={`w-full text-left px-2 py-1.5 rounded transition-colors ${
+                        selectedCategoryId === cat.id
+                          ? "bg-green-50 text-[#00a046] font-medium"
+                          : "hover:bg-green-50 hover:text-[#00a046]"
+                      }`}
+                    >
+                      {cat.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </aside>
 
         <section className="md:col-span-3 space-y-6">
           <div className="bg-gradient-to-r from-[#00a046] to-emerald-600 text-white rounded-xl p-6 shadow-sm">
-            <h1 className="text-2xl font-bold mb-2">Ласкаво просимо до Spring Box</h1>
+            <h1 className="text-2xl font-bold mb-1">Spring Box Маркетплейс</h1>
             <p className="text-emerald-50 text-sm">
-              Етап 1 активний: API Gateway (:8080), Auth Service (:8081), RBAC (BUYER / SELLER / ADMIN) та Next.js.
+              Етап 2 активний: Catalog Service (:8082), галерея фото/відео (AWS S3 Pre-signed URLs) та Next.js.
             </p>
           </div>
 
-          <div className="bg-white rounded-lg border border-gray-200 p-6">
-            <h3 className="font-semibold text-gray-800 mb-2">Статус сесії</h3>
-            {user ? (
-              <p className="text-sm text-gray-600">
-                Ви увійшли як <strong>{user.email}</strong> з роллю{" "}
-                <span className="inline-block px-2 py-0.5 rounded bg-green-100 text-[#00a046] font-semibold">
-                  {user.role}
-                </span>
-                .
-              </p>
-            ) : (
-              <p className="text-sm text-gray-600">
-                Ви не авторизовані. Увійдіть або зареєструйтесь як покупець чи продавець, щоб протестувати RBAC.
-              </p>
-            )}
+          {productsQuery.isLoading && (
+            <div className="bg-white rounded-lg border border-gray-200 p-8 text-center text-gray-500 text-sm">
+              Завантаження товарів...
+            </div>
+          )}
+
+          {productsQuery.error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-4 text-sm">
+              Не вдалося завантажити каталог: {productsQuery.error.message}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {(productsQuery.data?.content ?? []).map((product) => {
+              const mainPhoto =
+                product.media.find((m) => m.isMain) ?? product.media[0];
+              return (
+                <Link
+                  key={product.id}
+                  href={`/products/${product.id}`}
+                  className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-md transition-shadow flex flex-col"
+                >
+                  <div className="aspect-[4/3] bg-gray-50 flex items-center justify-center overflow-hidden">
+                    {mainPhoto ? (
+                      <img
+                        src={mainPhoto.url}
+                        alt={product.title}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-xs text-gray-400">Без фото</span>
+                    )}
+                  </div>
+                  <div className="p-4 flex flex-col flex-1 justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-medium text-gray-900 line-clamp-2">
+                        {product.title}
+                      </h3>
+                      {product.media.length > 1 && (
+                        <span className="text-xs text-gray-400">
+                          {product.media.length} фото/відео
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between pt-2">
+                      <span className="text-lg font-bold text-gray-900">
+                        {product.price.toLocaleString("uk-UA")} ₴
+                      </span>
+                      <span className="text-xs text-[#00a046]">
+                        {product.stockQuantity > 0 ? "Є в наявності" : "Немає"}
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </section>
       </main>

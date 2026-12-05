@@ -184,3 +184,99 @@ export const adminApi = {
       body: JSON.stringify({ role }),
     }),
 };
+
+export type MediaType = "IMAGE" | "VIDEO";
+
+export interface CategoryItem {
+  id: string;
+  segmentId: string;
+  name: string;
+  slug: string;
+  sortOrder: number;
+}
+
+export interface SegmentItem {
+  id: string;
+  name: string;
+  slug: string;
+  sortOrder: number;
+  categories: CategoryItem[];
+}
+
+export interface ProductMediaItem {
+  id: string;
+  s3Key: string;
+  url: string;
+  mediaType: MediaType;
+  isMain: boolean;
+  sortOrder: number;
+}
+
+export interface ProductItem {
+  id: string;
+  sellerSub: string;
+  categoryId: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  price: number;
+  currency: string;
+  stockQuantity: number;
+  attributes: Record<string, string>;
+  status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+  media: ProductMediaItem[];
+  createdAt: string;
+}
+
+export interface CreateProductPayload {
+  categoryId: string;
+  title: string;
+  description?: string;
+  price: number;
+  stockQuantity: number;
+  attributes?: Record<string, string>;
+}
+
+export interface PresignResponse {
+  s3Key: string;
+  uploadUrl: string;
+  publicUrl: string;
+  expiresInSeconds: number;
+}
+
+export const catalogApi = {
+  listSegments: () => apiFetch<SegmentItem[]>("/catalog/segments"),
+  listProducts: (params?: { categoryId?: string; segmentId?: string; q?: string }) => {
+    const sp = new URLSearchParams();
+    if (params?.categoryId) sp.set("categoryId", params.categoryId);
+    if (params?.segmentId) sp.set("segmentId", params.segmentId);
+    if (params?.q) sp.set("q", params.q);
+    const qs = sp.toString();
+    return apiFetch<{ content: ProductItem[] }>(`/catalog/products${qs ? `?${qs}` : ""}`);
+  },
+  getProduct: (id: string) => apiFetch<ProductItem>(`/catalog/products/${id}`),
+};
+
+export const sellerCatalogApi = {
+  listMyProducts: () => apiFetch<ProductItem[]>("/seller/products"),
+  createProduct: (payload: CreateProductPayload) =>
+    apiFetch<ProductItem>("/seller/products", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteProduct: (id: string) =>
+    apiFetch<void>(`/seller/products/${id}`, { method: "DELETE" }),
+  presignMedia: (fileName: string, contentType: string, mediaType: MediaType) =>
+    apiFetch<PresignResponse>("/seller/media/presign", {
+      method: "POST",
+      body: JSON.stringify({ fileName, contentType, mediaType }),
+    }),
+  attachMedia: (
+    productId: string,
+    payload: { s3Key: string; url: string; mediaType: MediaType; isMain: boolean; sortOrder: number }
+  ) =>
+    apiFetch<ProductMediaItem>(`/seller/products/${productId}/media`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+};

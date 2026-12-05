@@ -29,6 +29,7 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/v1/catalog/**").permitAll()
                         .pathMatchers("/api/v1/auth/**", "/api/v1/health", "/actuator/health").permitAll()
                         .anyExchange().authenticated()
                 )

@@ -1,0 +1,33 @@
+server:
+  port: 8082
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: catalog-service
+  datasource:
+    url: ${CATALOG_DB_URL:jdbc:postgresql://localhost:5432/catalog_db}
+    username: ${CATALOG_DB_USER:catalog_user}
+    password: ${CATALOG_DB_PASSWORD:catalog_secret}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+app:
+  aws:
+    region: ${AWS_REGION:eu-north-1}
+    s3:
+      enabled: ${S3_ENABLED:false}
+      bucket: ${S3_BUCKET:springbox-media-dev}
+  security:
+    local-jwt-secret: ${LOCAL_JWT_SECRET:springbox-local-dev-secret-key-min-32-bytes!}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

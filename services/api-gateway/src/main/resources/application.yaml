@@ -29,6 +29,18 @@ spring:
               uri: ${AUTH_SERVICE_URL:http://localhost:8081}
               predicates:
                 - Path=/api/v1/health
+            - id: catalog-service-public
+              uri: ${CATALOG_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/catalog/**
+            - id: catalog-service-seller
+              uri: ${CATALOG_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/seller/products/**,/api/v1/seller/media/**
+            - id: catalog-service-admin
+              uri: ${CATALOG_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/admin/segments/**,/api/v1/admin/categories/**
 
 management:
   endpoints:

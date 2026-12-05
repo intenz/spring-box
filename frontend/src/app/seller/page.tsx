@@ -55,11 +55,14 @@ export default function SellerPage() {
           mediaType
         );
         if (!presign.uploadUrl.includes("local-s3-stub.springbox.dev")) {
-          await fetch(presign.uploadUrl, {
+          const uploadRes = await fetch(presign.uploadUrl, {
             method: "PUT",
             headers: { "Content-Type": file.type || "application/octet-stream" },
             body: file,
           });
+          if (!uploadRes.ok) {
+            throw new Error(`Помилка завантаження в S3 (${uploadRes.status})`);
+          }
         }
         await sellerCatalogApi.attachMedia(created.id, {
           s3Key: presign.s3Key,

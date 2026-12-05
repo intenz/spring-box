@@ -1,11 +1,16 @@
 package dev.springbox.catalog.media;
 
 import dev.springbox.catalog.product.MediaType;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.ProcessCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
@@ -36,7 +41,18 @@ public class S3MediaStorageService implements MediaStorageService {
         this.bucket = bucket;
         this.presigner = S3Presigner.builder()
                 .region(Region.of(region))
+                .credentialsProvider(resolveCredentialsProvider())
                 .build();
+    }
+
+    private AwsCredentialsProvider resolveCredentialsProvider() {
+        Path localAws = Path.of(System.getProperty("user.home"), ".local", "bin", "aws");
+        if (Files.isExecutable(localAws)) {
+            return ProcessCredentialsProvider.builder()
+                    .command(localAws.toString() + " configure export-credentials --format process")
+                    .build();
+        }
+        return DefaultCredentialsProvider.create();
     }
 
     @Override

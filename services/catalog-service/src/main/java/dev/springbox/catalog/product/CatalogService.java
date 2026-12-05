@@ -72,7 +72,7 @@ public class CatalogService {
 
     @Transactional(readOnly = true)
     public Page<ProductResource> searchPublicProducts(UUID categoryId, UUID segmentId, String query, Pageable pageable) {
-        String normalizedQuery = (query == null || query.isBlank()) ? null : query.trim();
+        String normalizedQuery = (query == null || query.isBlank()) ? "" : query.trim();
         Page<ProductEntity> page = productRepository.searchActive(categoryId, segmentId, normalizedQuery, pageable);
         return toProductResourcePage(page);
     }

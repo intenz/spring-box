@@ -33,7 +33,7 @@
 
 ## Етап 2: Catalog Service, медіа та Handling Large Blobs (AWS S3)
 - **Специфікація:** `specs/stage-2-catalog-s3.md`
-- **Статус:** In Progress (реалізовано бекенд `catalog-service`, seed-дані, S3 Pre-signed URLs та фронтенд-галерею)
+- **Статус:** Released (реалізовано й перевірено E2E в браузері: `catalog-service`, seed-дані, S3 Pre-signed URLs, `ProductGallery` та `HttpOnly` cookies)
 - **Технології:** Spring Boot 4.2, PostgreSQL (`catalog_db`), Flyway (`V1__init_catalog.sql`, `V2__seed_catalog.sql`), AWS SDK S3 (`S3Presigner`), Next.js 15 + TanStack Query.
 - **Паттерни:**
   - *Handling Large Blobs (Pre-signed URLs)* — великі фото та відео завантажуються з браузера напряму в AWS S3 без проходження через Java-бекенд.

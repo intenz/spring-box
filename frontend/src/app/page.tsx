@@ -4,24 +4,16 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { Search, ShoppingCart, User, Shield, Store, LogOut } from "lucide-react";
-import {
-  catalogApi,
-  clearStoredTokens,
-  getStoredToken,
-  usersApi,
-} from "@/lib/api";
+import { authApi, catalogApi, usersApi } from "@/lib/api";
 
 export default function HomePage() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | undefined>();
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState<string | undefined>();
 
-  const hasToken = Boolean(getStoredToken());
-
   const userQuery = useQuery({
     queryKey: ["users", "me"],
     queryFn: usersApi.getMe,
-    enabled: hasToken,
     retry: false,
   });
 
@@ -41,8 +33,8 @@ export default function HomePage() {
 
   const user = userQuery.data ?? null;
 
-  const handleLogout = () => {
-    clearStoredTokens();
+  const handleLogout = async () => {
+    await authApi.logout();
     window.location.reload();
   };
 

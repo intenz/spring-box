@@ -17,7 +17,7 @@ public interface ProductRepository extends JpaRepository<ProductEntity, UUID> {
               AND (:segmentId IS NULL OR p.categoryId IN (
                   SELECT c.id FROM CategoryEntity c WHERE c.segmentId = :segmentId
               ))
-              AND (:q IS NULL OR LOWER(p.title) LIKE LOWER(CONCAT('%', :q, '%')))
+              AND (:q = '' OR LOWER(p.title) LIKE LOWER(CONCAT('%', :q, '%')))
             ORDER BY p.createdAt DESC
             """)
     Page<ProductEntity> searchActive(

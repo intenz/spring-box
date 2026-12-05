@@ -24,7 +24,7 @@ spring:
             - id: auth-service-seller
               uri: ${AUTH_SERVICE_URL:http://localhost:8081}
               predicates:
-                - Path=/api/v1/seller/**
+                - Path=/api/v1/seller/dashboard
             - id: auth-service-health
               uri: ${AUTH_SERVICE_URL:http://localhost:8081}
               predicates:

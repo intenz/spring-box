@@ -23,7 +23,7 @@
 - **Паттерни та технології:** Microservices, API Gateway (Spring Cloud Gateway), Database-per-Service (PostgreSQL `auth_db` + Flyway), Spring Security, Docker Compose.
 
 ## Етап 2: Catalog Service, медіа та Handling Large Blobs (AWS S3)
-- **Статус:** In Progress (`specs/stage-2-catalog-s3.md`)
+- **Статус:** Released (`specs/stage-2-catalog-s3.md`)
 - **Сервіс:** `catalog-service` (власна БД `catalog_db`)
 - **Функціонал:** Сегменти, категорії, CRUD товарів у панелі продавця, завантаження фото та відео товарів.
 - **Паттерни та AWS:** **Handling Large Blobs** — Pre-signed URLs для прямого завантаження фото/відео з React в **AWS S3**, роздача через CloudFront CDN.

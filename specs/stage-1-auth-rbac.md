@@ -1,6 +1,6 @@
 # Специфікація Етапу 1: API Gateway, Auth Service (AWS Cognito), RBAC та React Frontend
 
-**Статус:** In Progress  
+**Статус:** Released  
 **Архітектура:** Мікросервісна (`services/api-gateway` + `services/auth-service` + `frontend`)  
 **Фактичний час реалізації (під ключ, 03.12.2026):**
 - Локальна авторизація + API Gateway + Auth Service (RBAC, Flyway, PostgreSQL) + Next.js + TanStack Query + тести: **~55 хв** (16:46–17:41)

@@ -15,7 +15,7 @@
 
 ## Етап 1: Мікросервісний фундамент — API Gateway, Auth Service, RBAC та React
 - **Специфікація:** `specs/stage-1-auth-rbac.md`
-- **Статус:** In Progress (реалізовано локальний dev-контур, очікує підключення AWS Cognito)
+- **Статус:** Released (завершено локальний dev-контур + AWS Cognito + RBAC + Next.js + TanStack Query, ~2 год 35 хв)
 - **Технології:** Java 27, Spring Boot 4.2, Spring Cloud Gateway (WebFlux), Spring Security (OAuth2 Resource Server / JWT), PostgreSQL (`auth_db`), Flyway, AWS Cognito SDK, Next.js 15 + TypeScript + Tailwind CSS, H2 (PostgreSQL mode для тестів).
 - **Паттерни:**
   - *Microservices & Database-per-Service* — винесення `auth-service` (`:8081`) в окремий сервіс зі своєю БД `auth_db`.

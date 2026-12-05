@@ -8,7 +8,7 @@
 - Специфікація + `catalog-service` + `catalog_db` (Flyway + seed) + `ProductGallery` + `/seller` + тести: **~19 хв** (12:02–12:21)
 - Тестування в браузері + перехід на `HttpOnly` cookies (`specs/discussions/jwt-security.md`): **~24 хв** (12:24–12:48)
 - Інтеграція реального AWS S3 (`amzn-s3-box-spring`, CORS, `ProcessCredentialsProvider`, Pre-signed `GET`/`PUT`): **~32 хв** (13:08–13:40)
-- **Разом:** **~1 год 15 хв**
+- **Разом (за часом комітів `8eb9343` → `7e647ef`):** **1 год 39 хв** (`12:03:43` – `13:42:22`)
 
 ---
 

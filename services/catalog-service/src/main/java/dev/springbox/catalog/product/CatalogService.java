@@ -9,6 +9,7 @@ import dev.springbox.catalog.dto.CatalogRequests.CreateCategoryRequest;
 import dev.springbox.catalog.dto.CatalogRequests.CreateProductRequest;
 import dev.springbox.catalog.dto.CatalogRequests.CreateSegmentRequest;
 import dev.springbox.catalog.dto.CatalogRequests.UpdateProductRequest;
+import dev.springbox.catalog.media.MediaStorageService;
 import dev.springbox.catalog.segment.CategoryEntity;
 import dev.springbox.catalog.segment.CategoryRepository;
 import dev.springbox.catalog.segment.SegmentEntity;
@@ -34,6 +35,7 @@ public class CatalogService {
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
     private final ProductMediaRepository mediaRepository;
+    private final MediaStorageService mediaStorageService;
     private final ObjectMapper objectMapper;
 
     public CatalogService(
@@ -41,12 +43,14 @@ public class CatalogService {
             CategoryRepository categoryRepository,
             ProductRepository productRepository,
             ProductMediaRepository mediaRepository,
+            MediaStorageService mediaStorageService,
             ObjectMapper objectMapper
     ) {
         this.segmentRepository = segmentRepository;
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
         this.mediaRepository = mediaRepository;
+        this.mediaStorageService = mediaStorageService;
         this.objectMapper = objectMapper;
     }
 
@@ -82,7 +86,9 @@ public class CatalogService {
         ProductEntity product = productRepository.findById(id)
                 .filter(p -> p.getStatus() == ProductStatus.ACTIVE)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
-        List<ProductMediaEntity> media = mediaRepository.findByProductIdOrderByMainDescSortOrderAsc(product.getId());
+        List<ProductMediaEntity> media = resolveMediaUrls(
+                mediaRepository.findByProductIdOrderByMainDescSortOrderAsc(product.getId())
+        );
         return ProductResource.from(product, parseAttributes(product.getAttributesJson()), media);
     }
 
@@ -220,7 +226,7 @@ public class CatalogService {
         return page.map(p -> ProductResource.from(
                 p,
                 parseAttributes(p.getAttributesJson()),
-                mediaByProduct.getOrDefault(p.getId(), List.of())
+                resolveMediaUrls(mediaByProduct.getOrDefault(p.getId(), List.of()))
         ));
     }
 
@@ -235,7 +241,21 @@ public class CatalogService {
                 .map(p -> ProductResource.from(
                         p,
                         parseAttributes(p.getAttributesJson()),
-                        mediaByProduct.getOrDefault(p.getId(), List.of())
+                        resolveMediaUrls(mediaByProduct.getOrDefault(p.getId(), List.of()))
+                ))
+                .toList();
+    }
+
+    private List<ProductMediaEntity> resolveMediaUrls(List<ProductMediaEntity> media) {
+        return media.stream()
+                .map(m -> new ProductMediaEntity(
+                        m.getId(),
+                        m.getProductId(),
+                        m.getS3Key(),
+                        mediaStorageService.resolveReadUrl(m.getS3Key(), m.getUrl()),
+                        m.getMediaType(),
+                        m.isMain(),
+                        m.getSortOrder()
                 ))
                 .toList();
     }

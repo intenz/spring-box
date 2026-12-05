@@ -7,8 +7,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 /**
@@ -57,5 +59,21 @@ public class S3MediaStorageService implements MediaStorageService {
         String uploadUrl = presigner.presignPutObject(presignRequest).url().toString();
         String publicUrl = "https://" + bucket + ".s3." + region + ".amazonaws.com/" + key;
         return new PresignResult(key, uploadUrl, publicUrl, EXPIRES_SECONDS);
+    }
+
+    @Override
+    public String resolveReadUrl(String s3Key, String storedUrl) {
+        if (s3Key == null || !s3Key.startsWith("products/")) {
+            return storedUrl;
+        }
+        var getRequest = GetObjectRequest.builder()
+                .bucket(bucket)
+                .key(s3Key)
+                .build();
+        var presignRequest = GetObjectPresignRequest.builder()
+                .signatureDuration(Duration.ofSeconds(EXPIRES_SECONDS))
+                .getObjectRequest(getRequest)
+                .build();
+        return presigner.presignGetObject(presignRequest).url().toString();
     }
 }

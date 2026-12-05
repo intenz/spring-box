@@ -1,9 +1,14 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export function QueryProvider({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    localStorage.removeItem("springbox_access_token");
+    localStorage.removeItem("springbox_refresh_token");
+  }, []);
+
   const [queryClient] = useState(
     () =>
       new QueryClient({

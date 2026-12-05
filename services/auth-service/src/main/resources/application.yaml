@@ -1,11 +1,14 @@
 server:
   port: 8081
+  shutdown: graceful
   error:
     include-message: always
 
 spring:
   application:
     name: auth-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   datasource:
     url: ${AUTH_DB_URL:jdbc:postgresql://localhost:5432/auth_db}
     username: ${AUTH_DB_USER:auth_user}

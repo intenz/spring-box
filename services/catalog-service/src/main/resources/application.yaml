@@ -1,11 +1,14 @@
 server:
   port: 8082
+  shutdown: graceful
   error:
     include-message: always
 
 spring:
   application:
     name: catalog-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   datasource:
     url: ${CATALOG_DB_URL:jdbc:postgresql://localhost:5432/catalog_db}
     username: ${CATALOG_DB_USER:catalog_user}

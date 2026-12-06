@@ -1,6 +1,7 @@
 package dev.springbox.catalog.product;
 
 import dev.springbox.catalog.dto.CatalogDtos.CategoryResource;
+import dev.springbox.catalog.dto.CatalogDtos.CursorPageResponse;
 import dev.springbox.catalog.dto.CatalogDtos.ProductMediaResource;
 import dev.springbox.catalog.dto.CatalogDtos.ProductResource;
 import dev.springbox.catalog.dto.CatalogDtos.SegmentResource;
@@ -14,13 +15,15 @@ import dev.springbox.catalog.segment.CategoryEntity;
 import dev.springbox.catalog.segment.CategoryRepository;
 import dev.springbox.catalog.segment.SegmentEntity;
 import dev.springbox.catalog.segment.SegmentRepository;
+import dev.springbox.catalog.product.ProductRepositoryCustom.ProductSlice;
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +57,7 @@ public class CatalogService {
         this.objectMapper = objectMapper;
     }
 
+    @Cacheable("catalog:segments")
     @Transactional(readOnly = true)
     public List<SegmentResource> listSegmentsWithCategories() {
         List<SegmentEntity> segments = segmentRepository.findAllByOrderBySortOrderAscNameAsc();
@@ -75,12 +79,24 @@ public class CatalogService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ProductResource> searchPublicProducts(UUID categoryId, UUID segmentId, String query, Pageable pageable) {
-        String normalizedQuery = (query == null || query.isBlank()) ? "" : query.trim();
-        Page<ProductEntity> page = productRepository.searchActive(categoryId, segmentId, normalizedQuery, pageable);
-        return toProductResourcePage(page);
+    public CursorPageResponse<ProductResource> searchPublicProducts(
+            String query,
+            UUID categoryId,
+            UUID segmentId,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Boolean inStock,
+            String sort,
+            String cursor,
+            int limit
+    ) {
+        ProductSlice slice = productRepository.searchPublicProducts(
+                query, categoryId, segmentId, minPrice, maxPrice, inStock, sort, cursor, limit
+        );
+        return new CursorPageResponse<>(toProductResourceList(slice.items()), slice.nextCursor(), slice.hasNext());
     }
 
+    @Cacheable(value = "catalog:product", key = "#id")
     @Transactional(readOnly = true)
     public ProductResource getPublicProduct(UUID id) {
         ProductEntity product = productRepository.findById(id)
@@ -98,6 +114,7 @@ public class CatalogService {
         return toProductResourceList(products);
     }
 
+    @CacheEvict(value = "catalog:product", key = "#result.id()")
     @Transactional
     public ProductResource createProduct(String sellerSub, CreateProductRequest request) {
         if (!categoryRepository.existsById(request.categoryId())) {
@@ -121,6 +138,7 @@ public class CatalogService {
         return ProductResource.from(saved, parseAttributes(saved.getAttributesJson()), List.of());
     }
 
+    @CacheEvict(value = "catalog:product", key = "#productId")
     @Transactional
     public ProductResource updateProduct(UUID productId, String callerSub, boolean isAdmin, UpdateProductRequest request) {
         ProductEntity product = findOwnedProduct(productId, callerSub, isAdmin);
@@ -153,12 +171,14 @@ public class CatalogService {
         return ProductResource.from(saved, parseAttributes(saved.getAttributesJson()), media);
     }
 
+    @CacheEvict(value = "catalog:product", key = "#productId")
     @Transactional
     public void deleteProduct(UUID productId, String callerSub, boolean isAdmin) {
         ProductEntity product = findOwnedProduct(productId, callerSub, isAdmin);
         productRepository.delete(product);
     }
 
+    @CacheEvict(value = "catalog:product", key = "#productId")
     @Transactional
     public ProductMediaResource attachMedia(UUID productId, String callerSub, boolean isAdmin, AttachMediaRequest request) {
         ProductEntity product = findOwnedProduct(productId, callerSub, isAdmin);
@@ -179,6 +199,7 @@ public class CatalogService {
         return ProductMediaResource.from(mediaRepository.save(media));
     }
 
+    @CacheEvict(value = "catalog:product", key = "#productId")
     @Transactional
     public void deleteMedia(UUID productId, UUID mediaId, String callerSub, boolean isAdmin) {
         findOwnedProduct(productId, callerSub, isAdmin);
@@ -188,6 +209,7 @@ public class CatalogService {
         mediaRepository.delete(media);
     }
 
+    @CacheEvict(value = "catalog:segments", allEntries = true)
     @Transactional
     public SegmentResource createSegment(CreateSegmentRequest request) {
         SegmentEntity segment = segmentRepository.save(new SegmentEntity(
@@ -196,6 +218,7 @@ public class CatalogService {
         return new SegmentResource(segment.getId(), segment.getName(), segment.getSlug(), segment.getSortOrder(), List.of());
     }
 
+    @CacheEvict(value = "catalog:segments", allEntries = true)
     @Transactional
     public CategoryResource createCategory(CreateCategoryRequest request) {
         if (!segmentRepository.existsById(request.segmentId())) {
@@ -214,20 +237,6 @@ public class CatalogService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this product");
         }
         return product;
-    }
-
-    private Page<ProductResource> toProductResourcePage(Page<ProductEntity> page) {
-        List<UUID> ids = page.getContent().stream().map(ProductEntity::getId).toList();
-        Map<UUID, List<ProductMediaEntity>> mediaByProduct = ids.isEmpty()
-                ? Map.of()
-                : mediaRepository.findByProductIdInOrderByMainDescSortOrderAsc(ids)
-                        .stream()
-                        .collect(Collectors.groupingBy(ProductMediaEntity::getProductId));
-        return page.map(p -> ProductResource.from(
-                p,
-                parseAttributes(p.getAttributesJson()),
-                resolveMediaUrls(mediaByProduct.getOrDefault(p.getId(), List.of()))
-        ));
     }
 
     private List<ProductResource> toProductResourceList(List<ProductEntity> products) {

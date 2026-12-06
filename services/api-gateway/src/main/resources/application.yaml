@@ -5,6 +5,10 @@ server:
 spring:
   application:
     name: api-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
   lifecycle:
     timeout-per-shutdown-phase: 20s
   cloud:
@@ -36,6 +40,13 @@ spring:
               uri: ${CATALOG_SERVICE_URL:http://localhost:8082}
               predicates:
                 - Path=/api/v1/catalog/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: ${CATALOG_RATE_LIMIT_REPLENISH:20}
+                    redis-rate-limiter.burstCapacity: ${CATALOG_RATE_LIMIT_BURST:40}
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@ipKeyResolver}"
             - id: catalog-service-seller
               uri: ${CATALOG_SERVICE_URL:http://localhost:8082}
               predicates:

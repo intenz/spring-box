@@ -1,15 +1,39 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Search, ShoppingCart, User, Shield, Store, LogOut } from "lucide-react";
-import { authApi, catalogApi, usersApi } from "@/lib/api";
+import { authApi, catalogApi, ProductSort, usersApi } from "@/lib/api";
 
 export default function HomePage() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | undefined>();
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState<string | undefined>();
+  const [minPriceInput, setMinPriceInput] = useState("");
+  const [maxPriceInput, setMaxPriceInput] = useState("");
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [sort, setSort] = useState<ProductSort>("newest");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const trimmed = searchInput.trim() || undefined;
+      setSearchQuery(trimmed);
+      if (!trimmed) {
+        setSort((prev) => (prev === "relevance" ? "newest" : prev));
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const parsedMinPrice =
+    minPriceInput.trim() !== "" && !Number.isNaN(Number(minPriceInput))
+      ? Number(minPriceInput)
+      : undefined;
+  const parsedMaxPrice =
+    maxPriceInput.trim() !== "" && !Number.isNaN(Number(maxPriceInput))
+      ? Number(maxPriceInput)
+      : undefined;
 
   const userQuery = useQuery({
     queryKey: ["users", "me"],
@@ -20,16 +44,37 @@ export default function HomePage() {
   const segmentsQuery = useQuery({
     queryKey: ["catalog", "segments"],
     queryFn: catalogApi.listSegments,
+    staleTime: 5 * 60 * 1000,
   });
 
-  const productsQuery = useQuery({
-    queryKey: ["catalog", "products", selectedCategoryId, searchQuery],
-    queryFn: () =>
+  const productsQuery = useInfiniteQuery({
+    queryKey: [
+      "catalog",
+      "products",
+      selectedCategoryId,
+      searchQuery,
+      parsedMinPrice,
+      parsedMaxPrice,
+      inStockOnly,
+      sort,
+    ],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
       catalogApi.listProducts({
         categoryId: selectedCategoryId,
         q: searchQuery,
+        minPrice: parsedMinPrice,
+        maxPrice: parsedMaxPrice,
+        inStock: inStockOnly ? true : undefined,
+        sort,
+        cursor: pageParam,
       }),
+    getNextPageParam: (lastPage) =>
+      lastPage.hasNext ? lastPage.nextCursor ?? undefined : undefined,
+    staleTime: 60 * 1000,
   });
+
+  const products = productsQuery.data?.pages.flatMap((p) => p.items) ?? [];
 
   const user = userQuery.data ?? null;
 
@@ -40,7 +85,11 @@ export default function HomePage() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    setSearchQuery(searchInput.trim() || undefined);
+    const trimmed = searchInput.trim() || undefined;
+    setSearchQuery(trimmed);
+    if (!trimmed && sort === "relevance") {
+      setSort("newest");
+    }
   };
 
   return (
@@ -175,8 +224,60 @@ export default function HomePage() {
           <div className="bg-gradient-to-r from-[#00a046] to-emerald-600 text-white rounded-xl p-6 shadow-sm">
             <h1 className="text-2xl font-bold mb-1">Spring Box Маркетплейс</h1>
             <p className="text-emerald-50 text-sm">
-              Етап 2 активний: Catalog Service (:8082), галерея фото/відео (AWS S3 Pre-signed URLs) та Next.js.
+              Етап 3 активний: Пошук, фільтрація, сортування та cursor-пагінація каталогу.
             </p>
+          </div>
+
+          <div className="bg-white rounded-lg border border-gray-200 p-4 flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-gray-600">Ціна, ₴:</span>
+              <input
+                type="number"
+                min={0}
+                value={minPriceInput}
+                onChange={(e) => setMinPriceInput(e.target.value)}
+                placeholder="Від"
+                aria-label="Мінімальна ціна"
+                className="w-24 px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#00a046]"
+              />
+              <span className="text-gray-400">—</span>
+              <input
+                type="number"
+                min={0}
+                value={maxPriceInput}
+                onChange={(e) => setMaxPriceInput(e.target.value)}
+                placeholder="До"
+                aria-label="Максимальна ціна"
+                className="w-24 px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#00a046]"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={inStockOnly}
+                onChange={(e) => setInStockOnly(e.target.checked)}
+                className="rounded border-gray-300 text-[#00a046] focus:ring-[#00a046]"
+              />
+              Тільки в наявності
+            </label>
+
+            <div className="ml-auto flex items-center gap-2 text-sm">
+              <label htmlFor="catalog-sort" className="text-gray-600">
+                Сортування:
+              </label>
+              <select
+                id="catalog-sort"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as ProductSort)}
+                className="px-3 py-1.5 border border-gray-300 rounded bg-white text-sm text-gray-800 focus:outline-none focus:border-[#00a046]"
+              >
+                <option value="newest">За новизною</option>
+                <option value="price_asc">Від дешевих до дорогих</option>
+                <option value="price_desc">Від дорогих до дешевих</option>
+                {searchQuery && <option value="relevance">За релевантністю</option>}
+              </select>
+            </div>
           </div>
 
           {productsQuery.isLoading && (
@@ -191,8 +292,14 @@ export default function HomePage() {
             </div>
           )}
 
+          {!productsQuery.isLoading && !productsQuery.error && products.length === 0 && (
+            <div className="bg-white rounded-lg border border-gray-200 p-8 text-center text-gray-500 text-sm">
+              Товарів за вашим запитом не знайдено.
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {(productsQuery.data?.content ?? []).map((product) => {
+            {products.map((product) => {
               const mainPhoto =
                 product.media.find((m) => m.isMain) ?? product.media[0];
               return (
@@ -236,6 +343,19 @@ export default function HomePage() {
               );
             })}
           </div>
+
+          {productsQuery.hasNextPage && (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={() => productsQuery.fetchNextPage()}
+                disabled={productsQuery.isFetchingNextPage}
+                className="px-6 py-2.5 rounded-lg bg-white border border-gray-300 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50"
+              >
+                {productsQuery.isFetchingNextPage ? "Завантаження..." : "Показати ще"}
+              </button>
+            </div>
+          )}
         </section>
       </main>
     </div>

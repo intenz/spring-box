@@ -277,15 +277,41 @@ export interface PresignResponse {
   expiresInSeconds: number;
 }
 
+export type ProductSort = "newest" | "price_asc" | "price_desc" | "relevance";
+
+export interface CursorPageResponse<T> {
+  items: T[];
+  nextCursor: string | null;
+  hasNext: boolean;
+}
+
+export interface ListProductsParams {
+  q?: string;
+  categoryId?: string;
+  segmentId?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  inStock?: boolean;
+  sort?: ProductSort;
+  cursor?: string;
+  limit?: number;
+}
+
 export const catalogApi = {
   listSegments: () => apiFetch<SegmentItem[]>("/catalog/segments"),
-  listProducts: (params?: { categoryId?: string; segmentId?: string; q?: string }) => {
+  listProducts: (params?: ListProductsParams): Promise<CursorPageResponse<ProductItem>> => {
     const sp = new URLSearchParams();
+    if (params?.q) sp.set("q", params.q);
     if (params?.categoryId) sp.set("categoryId", params.categoryId);
     if (params?.segmentId) sp.set("segmentId", params.segmentId);
-    if (params?.q) sp.set("q", params.q);
+    if (params?.minPrice !== undefined) sp.set("minPrice", String(params.minPrice));
+    if (params?.maxPrice !== undefined) sp.set("maxPrice", String(params.maxPrice));
+    if (params?.inStock !== undefined) sp.set("inStock", String(params.inStock));
+    if (params?.sort) sp.set("sort", params.sort);
+    if (params?.cursor) sp.set("cursor", params.cursor);
+    if (params?.limit !== undefined) sp.set("limit", String(params.limit));
     const qs = sp.toString();
-    return apiFetch<{ content: ProductItem[] }>(`/catalog/products${qs ? `?${qs}` : ""}`);
+    return apiFetch<CursorPageResponse<ProductItem>>(`/catalog/products${qs ? `?${qs}` : ""}`);
   },
   getProduct: (id: string) => apiFetch<ProductItem>(`/catalog/products/${id}`),
 };

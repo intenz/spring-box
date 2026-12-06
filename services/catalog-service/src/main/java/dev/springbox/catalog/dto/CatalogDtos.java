@@ -21,6 +21,9 @@ public final class CatalogDtos {
     public record SegmentResource(UUID id, String name, String slug, int sortOrder, List<CategoryResource> categories) {
     }
 
+    public record CursorPageResponse<T>(List<T> items, String nextCursor, boolean hasNext) {
+    }
+
     public record ProductMediaResource(UUID id, String s3Key, String url, MediaType mediaType, boolean isMain, int sortOrder) {
         public static ProductMediaResource from(ProductMediaEntity entity) {
             return new ProductMediaResource(

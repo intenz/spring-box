@@ -1,12 +1,12 @@
 package dev.springbox.catalog.catalog;
 
+import dev.springbox.catalog.dto.CatalogDtos.CursorPageResponse;
 import dev.springbox.catalog.dto.CatalogDtos.ProductResource;
 import dev.springbox.catalog.dto.CatalogDtos.SegmentResource;
 import dev.springbox.catalog.product.CatalogService;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,13 +29,20 @@ public class PublicCatalogController {
     }
 
     @GetMapping("/products")
-    public Page<ProductResource> listProducts(
+    public CursorPageResponse<ProductResource> listProducts(
+            @RequestParam(required = false) String q,
             @RequestParam(required = false) UUID categoryId,
             @RequestParam(required = false) UUID segmentId,
-            @RequestParam(required = false) String q,
-            Pageable pageable
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) Boolean inStock,
+            @RequestParam(defaultValue = "newest") String sort,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "20") int limit
     ) {
-        return catalogService.searchPublicProducts(categoryId, segmentId, q, pageable);
+        return catalogService.searchPublicProducts(
+                q, categoryId, segmentId, minPrice, maxPrice, inStock, sort, cursor, limit
+        );
     }
 
     @GetMapping("/products/{id}")

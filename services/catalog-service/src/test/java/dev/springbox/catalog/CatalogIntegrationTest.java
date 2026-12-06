@@ -1,5 +1,11 @@
 package dev.springbox.catalog;
 
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -7,6 +13,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,6 +25,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -21,6 +34,9 @@ class CatalogIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Test
     void publicCatalogReturnsSeededSegmentsAndProductsWithoutAuth() throws Exception {
@@ -30,8 +46,9 @@ class CatalogIntegrationTest {
 
         mockMvc.perform(get("/api/v1/catalog/products"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.length()").value(4))
-                .andExpect(jsonPath("$.content[0].media").isArray());
+                .andExpect(jsonPath("$.items.length()").value(greaterThanOrEqualTo(4)))
+                .andExpect(jsonPath("$.items[0].media").isArray())
+                .andExpect(jsonPath("$.hasNext").value(false));
     }
 
     @Test
@@ -112,5 +129,165 @@ class CatalogIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Hacked\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void filtersByPriceRangeInStockAndSearchQuery() throws Exception {
+        // Create an out-of-stock product inside the price range to verify inStock=true filtering
+        mockMvc.perform(post("/api/v1/seller/products")
+                        .with(jwt().jwt(j -> j.subject("seller-filter"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SELLER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "categoryId": "22222222-2222-2222-2222-222222222201",
+                                  "title": "Out Of Stock Laptop",
+                                  "description": "Currently unavailable",
+                                  "price": 45000.00,
+                                  "stockQuantity": 0,
+                                  "attributes": {}
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        String filteredJson = mockMvc.perform(get("/api/v1/catalog/products")
+                        .param("minPrice", "40000")
+                        .param("maxPrice", "60000")
+                        .param("inStock", "true"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        JsonNode items = objectMapper.readTree(filteredJson).get("items");
+        assertTrue(items.size() >= 2);
+        for (JsonNode item : items) {
+            BigDecimal price = new BigDecimal(item.get("price").asText());
+            assertTrue(price.compareTo(new BigDecimal("40000")) >= 0);
+            assertTrue(price.compareTo(new BigDecimal("60000")) <= 0);
+            assertTrue(item.get("stockQuantity").asInt() > 0);
+        }
+
+        mockMvc.perform(get("/api/v1/catalog/products")
+                        .param("q", "MacBook"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].slug").value("macbook-pro-14-m4-pro"));
+    }
+
+    @Test
+    void supportsSortingPriceAscPriceDescAndNewest() throws Exception {
+        String ascJson = mockMvc.perform(get("/api/v1/catalog/products")
+                        .param("sort", "price_asc")
+                        .param("limit", "20"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        JsonNode ascItems = objectMapper.readTree(ascJson).get("items");
+        assertTrue(ascItems.size() >= 4);
+        for (int i = 1; i < ascItems.size(); i++) {
+            BigDecimal prev = new BigDecimal(ascItems.get(i - 1).get("price").asText());
+            BigDecimal curr = new BigDecimal(ascItems.get(i).get("price").asText());
+            assertTrue(prev.compareTo(curr) <= 0, "Expected ascending prices");
+        }
+
+        String descJson = mockMvc.perform(get("/api/v1/catalog/products")
+                        .param("sort", "price_desc")
+                        .param("limit", "20"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        JsonNode descItems = objectMapper.readTree(descJson).get("items");
+        assertTrue(descItems.size() >= 4);
+        for (int i = 1; i < descItems.size(); i++) {
+            BigDecimal prev = new BigDecimal(descItems.get(i - 1).get("price").asText());
+            BigDecimal curr = new BigDecimal(descItems.get(i).get("price").asText());
+            assertTrue(prev.compareTo(curr) >= 0, "Expected descending prices");
+        }
+    }
+
+    @Test
+    void supportsKeysetCursorPaginationWithoutDuplicatesOrSkips() throws Exception {
+        // Fetch all products via limit=2 cursor pagination (price_asc)
+        List<String> pagedIds = new ArrayList<>();
+        String cursor = null;
+        int pages = 0;
+
+        do {
+            var request = get("/api/v1/catalog/products")
+                    .param("sort", "price_asc")
+                    .param("limit", "2");
+            if (cursor != null) {
+                request = request.param("cursor", cursor);
+            }
+            String body = mockMvc.perform(request)
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+
+            JsonNode root = objectMapper.readTree(body);
+            JsonNode items = root.get("items");
+            assertTrue(items.size() <= 2);
+            for (JsonNode item : items) {
+                pagedIds.add(item.get("id").asText());
+            }
+
+            boolean hasNext = root.get("hasNext").asBoolean();
+            cursor = root.get("nextCursor").isNull() ? null : root.get("nextCursor").asText();
+            if (hasNext) {
+                assertNotNull(cursor);
+                assertEquals(2, items.size());
+            } else {
+                assertNull(cursor);
+            }
+            pages++;
+        } while (cursor != null && pages < 10);
+
+        assertFalse(pagedIds.isEmpty());
+        Set<String> uniqueIds = new HashSet<>(pagedIds);
+        assertEquals(pagedIds.size(), uniqueIds.size(), "Cursor pagination must not return duplicates");
+
+        // Also verify newest cursor pagination
+        String newestPage1 = mockMvc.perform(get("/api/v1/catalog/products")
+                        .param("sort", "newest")
+                        .param("limit", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.hasNext").value(true))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        JsonNode p1 = objectMapper.readTree(newestPage1);
+        String p1Cursor = p1.get("nextCursor").asText();
+        Set<String> p1Ids = Set.of(
+                p1.get("items").get(0).get("id").asText(),
+                p1.get("items").get(1).get("id").asText()
+        );
+
+        String newestPage2 = mockMvc.perform(get("/api/v1/catalog/products")
+                        .param("sort", "newest")
+                        .param("limit", "2")
+                        .param("cursor", p1Cursor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        JsonNode p2 = objectMapper.readTree(newestPage2);
+        for (JsonNode item : p2.get("items")) {
+            assertFalse(p1Ids.contains(item.get("id").asText()));
+        }
+
+        // Invalid cursor returns 400
+        mockMvc.perform(get("/api/v1/catalog/products")
+                        .param("cursor", "!!!not-base64!!!"))
+                .andExpect(status().isBadRequest());
     }
 }

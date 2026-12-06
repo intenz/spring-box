@@ -106,6 +106,7 @@ export default function AdminPage() {
 
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [editingCategoryName, setEditingCategoryName] = useState("");
+  const [categoryTab, setCategoryTab] = useState<"PENDING" | "EXISTING">("PENDING");
 
   const invalidateCatalog = () => {
     queryClient.invalidateQueries({ queryKey: ["admin", "categories"] });
@@ -397,27 +398,57 @@ export default function AdminPage() {
           </form>
         </div>
 
-        {/* Categories Table */}
+        {/* Categories Table with Tabs */}
         <div>
-          <h3 className="text-sm font-semibold text-gray-900 mb-2">
-            Усі категорії
-          </h3>
-          {categoriesQuery.isLoading && (
-            <p className="text-sm text-gray-500 mb-2">Завантаження категорій...</p>
-          )}
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="border-b text-gray-500">
-                <tr>
-                  <th className="py-2 pr-3">Назва</th>
-                  <th className="py-2 pr-3">Сегмент</th>
-                  <th className="py-2 pr-3">Slug</th>
-                  <th className="py-2 pr-3">Статус</th>
-                  <th className="py-2">Дії</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(categoriesQuery.data ?? []).map((c) => {
+          {(() => {
+            const allCategories = categoriesQuery.data ?? [];
+            const pendingCategories = allCategories.filter((c) => c.status === "PENDING");
+            const existingCategories = allCategories.filter((c) => c.status !== "PENDING");
+            const displayedCategories =
+              categoryTab === "PENDING" ? pendingCategories : existingCategories;
+
+            return (
+              <>
+                <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 mb-3 pb-2">
+                  <button
+                    type="button"
+                    onClick={() => setCategoryTab("PENDING")}
+                    className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
+                      categoryTab === "PENDING"
+                        ? "bg-amber-100 text-amber-900 border border-amber-300"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                  >
+                    Очікують верифікації ({pendingCategories.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCategoryTab("EXISTING")}
+                    className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
+                      categoryTab === "EXISTING"
+                        ? "bg-green-100 text-[#00a046] border border-green-300"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                  >
+                    Існуючі категорії ({existingCategories.length})
+                  </button>
+                </div>
+                {categoriesQuery.isLoading && (
+                  <p className="text-sm text-gray-500 mb-2">Завантаження категорій...</p>
+                )}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="border-b text-gray-500">
+                      <tr>
+                        <th className="py-2 pr-3">Назва</th>
+                        <th className="py-2 pr-3">Сегмент</th>
+                        <th className="py-2 pr-3">Slug</th>
+                        <th className="py-2 pr-3">Статус</th>
+                        <th className="py-2">Дії</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {displayedCategories.map((c) => {
                   const isEditing = editingCategoryId === c.id;
                   const isMutating =
                     updateCategoryMutation.isPending ||
@@ -545,17 +576,21 @@ export default function AdminPage() {
                     </tr>
                   );
                 })}
-                {!categoriesQuery.isLoading &&
-                  (categoriesQuery.data ?? []).length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="py-4 text-center text-gray-500">
-                        Категорій ще немає.
-                      </td>
-                    </tr>
-                  )}
+                {!categoriesQuery.isLoading && displayedCategories.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-4 text-center text-gray-500">
+                      {categoryTab === "PENDING"
+                        ? "Немає категорій, що очікують верифікації."
+                        : "Існуючих категорій ще немає."}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
+              </>
+            );
+          })()}
         </div>
       </div>
     </div>

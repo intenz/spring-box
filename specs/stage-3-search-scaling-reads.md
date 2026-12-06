@@ -1,6 +1,6 @@
 # Специфікація Етапу 3: Пошук та Scaling Reads (Redis + PostgreSQL Full-Text Search)
 
-**Статус:** Pending Release  
+**Статус:** Released  
 **Архітектура:** Мікросервісна (`services/api-gateway` + `services/catalog-service` + `frontend`)  
 **Інфраструктура (`compose.yaml`):** Redis 7 (`:6379`) + PostgreSQL `catalog_db` (Flyway `V3__fts_indexes.sql`)
 

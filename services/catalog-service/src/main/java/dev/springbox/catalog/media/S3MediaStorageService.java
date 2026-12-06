@@ -5,10 +5,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProviderChain;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.ProcessCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
@@ -27,6 +30,7 @@ import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignReques
 @ConditionalOnProperty(name = "app.aws.s3.enabled", havingValue = "true")
 public class S3MediaStorageService implements MediaStorageService {
 
+    private static final Logger log = LoggerFactory.getLogger(S3MediaStorageService.class);
     private static final long EXPIRES_SECONDS = 600L;
 
     private final S3Presigner presigner;
@@ -46,13 +50,17 @@ public class S3MediaStorageService implements MediaStorageService {
     }
 
     private AwsCredentialsProvider resolveCredentialsProvider() {
+        var chainBuilder = AwsCredentialsProviderChain.builder()
+                .addCredentialsProvider(DefaultCredentialsProvider.create());
         Path localAws = Path.of(System.getProperty("user.home"), ".local", "bin", "aws");
         if (Files.isExecutable(localAws)) {
-            return ProcessCredentialsProvider.builder()
-                    .command(localAws.toString() + " configure export-credentials --format process")
-                    .build();
+            chainBuilder.addCredentialsProvider(
+                    ProcessCredentialsProvider.builder()
+                            .command(localAws.toString() + " configure export-credentials --format process")
+                            .build()
+            );
         }
-        return DefaultCredentialsProvider.create();
+        return chainBuilder.build();
     }
 
     @Override
@@ -82,14 +90,19 @@ public class S3MediaStorageService implements MediaStorageService {
         if (s3Key == null || !s3Key.startsWith("products/")) {
             return storedUrl;
         }
-        var getRequest = GetObjectRequest.builder()
-                .bucket(bucket)
-                .key(s3Key)
-                .build();
-        var presignRequest = GetObjectPresignRequest.builder()
-                .signatureDuration(Duration.ofSeconds(EXPIRES_SECONDS))
-                .getObjectRequest(getRequest)
-                .build();
-        return presigner.presignGetObject(presignRequest).url().toString();
+        try {
+            var getRequest = GetObjectRequest.builder()
+                    .bucket(bucket)
+                    .key(s3Key)
+                    .build();
+            var presignRequest = GetObjectPresignRequest.builder()
+                    .signatureDuration(Duration.ofSeconds(EXPIRES_SECONDS))
+                    .getObjectRequest(getRequest)
+                    .build();
+            return presigner.presignGetObject(presignRequest).url().toString();
+        } catch (RuntimeException ex) {
+            log.warn("Failed to presign S3 object '{}', falling back to storedUrl: {}", s3Key, ex.getMessage());
+            return storedUrl;
+        }
     }
 }

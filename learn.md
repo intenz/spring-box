@@ -42,10 +42,10 @@
 
 ---
 
-## Етап 3: Пошук та Scaling Reads (Redis + Elasticsearch)
+## Етап 3: Пошук та Scaling Reads (Redis + PostgreSQL Full-Text Search)
 - **Специфікація:** `specs/stage-3-search-scaling-reads.md`
 - **Статус:** Pending Release
-- **Технології:** Redis (Spring Data Redis / Cache), Elasticsearch (`spring-data-elasticsearch`), Spring Cloud Gateway Rate Limiter.
+- **Технології:** Redis (Spring Data Redis / Cache), PostgreSQL Full-Text Search (`tsvector`, `GIN`, `pg_trgm`), Spring Cloud Gateway Rate Limiter.
 - **Паттерни:**
   - *Scaling Reads (Cache-Aside + TTL + Cache Invalidation)* — кешування категорій та карток товарів у Redis для розвантаження PostgreSQL.
-  - *Read Model Projection (CQRS-lite)* — індексація товарів із PostgreSQL в Elasticsearch для повнотекстового й фасетного пошуку.
+  - *Full-Text & Trigram Search (`GIN` + `pg_trgm`)* — індексований пошук у PostgreSQL з ранжуванням та виправленням одруківок без окремого пошукового кластера.

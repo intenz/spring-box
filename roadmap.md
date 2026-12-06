@@ -28,11 +28,11 @@
 - **Функціонал:** Сегменти, категорії, CRUD товарів у панелі продавця, завантаження фото та відео товарів.
 - **Паттерни та AWS:** **Handling Large Blobs** — Pre-signed URLs для прямого завантаження фото/відео з React в **AWS S3**, роздача через CloudFront CDN.
 
-## Етап 3: Пошук та Scaling Reads (Elasticsearch + Redis)
+## Етап 3: Пошук та Scaling Reads (PostgreSQL FTS + Redis)
 - **Статус:** Pending Release (`specs/stage-3-search-scaling-reads.md`)
-- **Сервіс:** `catalog-service` + `search-indexer`
-- **Функціонал:** Швидкий повнотекстовий пошук по великому каталогу, фільтри за категоріями/характеристиками, популярні товари.
-- **Паттерни та технології:** **Scaling Reads** — **Redis** (cache-aside для карток товарів і категорій), **Elasticsearch** (індексація та фасетний пошук).
+- **Сервіс:** `catalog-service` + `api-gateway`
+- **Функціонал:** Швидкий повнотекстовий пошук по великому каталогу, фільтри за категоріями/ціною/наявністю, сортування.
+- **Паттерни та технології:** **Scaling Reads** — **Redis** (cache-aside для карток товарів і категорій, rate limiting), **PostgreSQL Full-Text Search** (`tsvector`, `GIN`, `pg_trgm` для пошуку з одруківками).
 
 ## Етап 4: Interaction Service — лайки, коментарі та Scaling Writes (Kafka + Cassandra)
 - **Сервіс:** `interaction-service`

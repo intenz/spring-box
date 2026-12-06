@@ -5,7 +5,7 @@
 **Структура монорепозиторію:**
 - `services/api-gateway/` — **API Gateway** (маршрутизація, перевірка JWT, rate limiting, CORS)
 - `services/auth-service/` — **Auth & RBAC Service** (AWS Cognito, користувачі, ролі, власна БД `auth_db`)
-- `services/catalog-service/` — **Catalog Service** *(Етап 2–3: товари, категорії, S3, Redis, Elasticsearch)*
+- `services/catalog-service/` — **Catalog Service** *(Етап 2–3: товари, категорії, S3, Redis, PostgreSQL FTS)*
 - `services/interaction-service/` — **Interaction Service** *(Етап 4: лайки, перегляди, коментарі, Kafka, Cassandra)*
 - `services/order-service/` — **Order & Payment Service** *(Етап 5–6: кошик, замовлення, Temporal Saga, оплата, Flink)*
 - `frontend/` — **Frontend** (React SPA, спілкується лише з API Gateway)

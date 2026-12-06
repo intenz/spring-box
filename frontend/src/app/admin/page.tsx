@@ -107,6 +107,7 @@ export default function AdminPage() {
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [editingCategoryName, setEditingCategoryName] = useState("");
   const [categoryTab, setCategoryTab] = useState<"PENDING" | "EXISTING">("PENDING");
+  const [collapsedSegments, setCollapsedSegments] = useState<Record<string, boolean>>({});
 
   const invalidateCatalog = () => {
     queryClient.invalidateQueries({ queryKey: ["admin", "categories"] });
@@ -407,6 +408,14 @@ export default function AdminPage() {
             const displayedCategories =
               categoryTab === "PENDING" ? pendingCategories : existingCategories;
 
+            const groupedBySegment = new Map<string, typeof displayedCategories>();
+            for (const item of displayedCategories) {
+              const key = item.segmentName || "Без сегмента";
+              const list = groupedBySegment.get(key) ?? [];
+              list.push(item);
+              groupedBySegment.set(key, list);
+            }
+
             return (
               <>
                 <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 mb-3 pb-2">
@@ -436,19 +445,55 @@ export default function AdminPage() {
                 {categoriesQuery.isLoading && (
                   <p className="text-sm text-gray-500 mb-2">Завантаження категорій...</p>
                 )}
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-left">
-                    <thead className="border-b text-gray-500">
-                      <tr>
-                        <th className="py-2 pr-3">Назва</th>
-                        <th className="py-2 pr-3">Сегмент</th>
-                        <th className="py-2 pr-3">Slug</th>
-                        <th className="py-2 pr-3">Статус</th>
-                        <th className="py-2">Дії</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {displayedCategories.map((c) => {
+                {!categoriesQuery.isLoading && displayedCategories.length === 0 ? (
+                  <p className="py-4 text-center text-sm text-gray-500">
+                    {categoryTab === "PENDING"
+                      ? "Немає категорій, що очікують верифікації."
+                      : "Існуючих категорій ще немає."}
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {Array.from(groupedBySegment.entries()).map(([segmentName, items]) => {
+                      const collapseKey = `${categoryTab}:${segmentName}`;
+                      const isCollapsed = Boolean(collapsedSegments[collapseKey]);
+                      return (
+                      <div
+                        key={segmentName}
+                        className="rounded-lg border border-gray-200 overflow-hidden"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCollapsedSegments((prev) => ({
+                              ...prev,
+                              [collapseKey]: !prev[collapseKey],
+                            }))
+                          }
+                          className="w-full bg-gray-50 hover:bg-gray-100 px-3 py-2 border-b border-gray-200 flex items-center justify-between text-left transition-colors"
+                        >
+                          <span className="text-sm font-semibold text-gray-800 flex items-center gap-2">
+                            <span className="text-xs text-gray-500">
+                              {isCollapsed ? "▸" : "▾"}
+                            </span>
+                            {segmentName}
+                          </span>
+                          <span className="text-xs text-gray-500 font-medium">
+                            {items.length}
+                          </span>
+                        </button>
+                        {!isCollapsed && (
+                        <div className="overflow-x-auto px-3">
+                          <table className="w-full text-sm text-left">
+                            <thead className="border-b text-gray-500">
+                              <tr>
+                                <th className="py-2 pr-3">Назва</th>
+                                <th className="py-2 pr-3">Slug</th>
+                                <th className="py-2 pr-3">Статус</th>
+                                <th className="py-2">Дії</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {items.map((c) => {
                   const isEditing = editingCategoryId === c.id;
                   const isMutating =
                     updateCategoryMutation.isPending ||
@@ -492,7 +537,6 @@ export default function AdminPage() {
                           <span className="font-medium text-gray-900">{c.name}</span>
                         )}
                       </td>
-                      <td className="py-2 pr-3 text-gray-700">{c.segmentName}</td>
                       <td className="py-2 pr-3 text-gray-500 font-mono text-xs">
                         {c.slug}
                       </td>
@@ -576,18 +620,15 @@ export default function AdminPage() {
                     </tr>
                   );
                 })}
-                {!categoriesQuery.isLoading && displayedCategories.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="py-4 text-center text-gray-500">
-                      {categoryTab === "PENDING"
-                        ? "Немає категорій, що очікують верифікації."
-                        : "Існуючих категорій ще немає."}
-                    </td>
-                  </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                        )}
+                      </div>
+                      );
+                    })}
+                  </div>
                 )}
-              </tbody>
-            </table>
-          </div>
               </>
             );
           })()}

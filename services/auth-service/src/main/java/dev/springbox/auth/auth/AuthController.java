@@ -13,11 +13,13 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -49,8 +51,18 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    public AuthTokensResource refresh(@Valid @RequestBody RefreshTokenRequest request, HttpServletResponse response) {
-        AuthTokensResource tokens = authProvider.refresh(request.refreshToken());
+    public AuthTokensResource refresh(
+            @CookieValue(name = "springbox_refresh_token", required = false) String refreshTokenCookie,
+            @RequestBody(required = false) RefreshTokenRequest request,
+            HttpServletResponse response
+    ) {
+        String refreshToken = (refreshTokenCookie != null && !refreshTokenCookie.isBlank())
+                ? refreshTokenCookie
+                : (request != null ? request.refreshToken() : null);
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing refresh token");
+        }
+        AuthTokensResource tokens = authProvider.refresh(refreshToken);
         addAuthCookies(response, tokens);
         return tokens;
     }

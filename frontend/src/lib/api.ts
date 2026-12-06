@@ -73,20 +73,67 @@ function parseErrorMessage(rawText: string, status: number): string {
   }
 }
 
+const AUTH_NO_REFRESH_PATHS = new Set([
+  "/auth/login",
+  "/auth/register",
+  "/auth/refresh",
+  "/auth/confirm",
+  "/auth/forgot-password",
+  "/auth/reset-password",
+  "/auth/logout",
+]);
+
+let refreshPromise: Promise<boolean> | null = null;
+
+async function tryRefreshSession(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+    })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+export interface ApiFetchOptions extends RequestInit {
+  skipAuthRedirect?: boolean;
+}
+
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit = {}
+  options: ApiFetchOptions = {}
 ): Promise<T> {
-  const headers = new Headers(options.headers);
-  if (!headers.has("Content-Type") && options.body) {
+  const { skipAuthRedirect, ...fetchOptions } = options;
+  const headers = new Headers(fetchOptions.headers);
+  if (!headers.has("Content-Type") && fetchOptions.body) {
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    credentials: "include",
-    headers,
-  });
+  const doFetch = () =>
+    fetch(`${API_BASE}${path}`, {
+      ...fetchOptions,
+      credentials: "include",
+      headers,
+    });
+
+  let res = await doFetch();
+
+  if (res.status === 401 && !AUTH_NO_REFRESH_PATHS.has(path)) {
+    const refreshed = await tryRefreshSession();
+    if (refreshed) {
+      res = await doFetch();
+    } else if (!skipAuthRedirect && typeof window !== "undefined") {
+      const currentPath = window.location.pathname;
+      if (currentPath !== "/login" && currentPath !== "/register") {
+        window.location.href = "/login";
+      }
+    }
+  }
 
   if (!res.ok) {
     const text = await res.text();
@@ -149,7 +196,7 @@ export const authApi = {
 };
 
 export const usersApi = {
-  getMe: () => apiFetch<UserProfile>("/users/me"),
+  getMe: () => apiFetch<UserProfile>("/users/me", { skipAuthRedirect: true }),
   updateMe: (fullName: string) =>
     apiFetch<UserProfile>("/users/me", {
       method: "PATCH",

@@ -94,7 +94,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
             sql.append(" AND p.stock_quantity > 0");
         }
         if (q != null) {
-            sql.append(" AND (p.search_vector @@ websearch_to_tsquery('simple', :q) OR similarity(p.title, :q) > 0.2)");
+            sql.append(" AND (p.search_vector @@ websearch_to_tsquery('simple', :q) OR word_similarity(:q, p.title) > 0.35)");
             params.put("q", q);
         }
 
@@ -128,7 +128,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
             case "price_asc" -> sql.append(" ORDER BY p.price ASC, p.id ASC");
             case "price_desc" -> sql.append(" ORDER BY p.price DESC, p.id DESC");
             case "relevance" -> sql.append(
-                    " ORDER BY (ts_rank(p.search_vector, websearch_to_tsquery('simple', :q)) + similarity(p.title, :q)) DESC, p.created_at DESC, p.id DESC"
+                    " ORDER BY (ts_rank(p.search_vector, websearch_to_tsquery('simple', :q)) + word_similarity(:q, p.title)) DESC, p.created_at DESC, p.id DESC"
             );
             default -> sql.append(" ORDER BY p.created_at DESC, p.id DESC");
         }

@@ -1,7 +1,7 @@
 # Дизайн-документ: Динамічне керування категоріями та таксономія товарів
 
-**Статус:** Approved Design (ready for implementation)  
-**Сервіси:** `services/catalog-service`, `frontend` (`/admin`, `/seller`, `/`)
+**Статус:** Released  
+**Сервіси:** `services/catalog-service`, `services/api-gateway`, `frontend` (`/admin`, `/seller`, `/`)
 
 ---
 

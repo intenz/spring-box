@@ -39,3 +39,13 @@
   - *Handling Large Blobs (Pre-signed URLs)* — великі фото та відео завантажуються з браузера напряму в AWS S3 без проходження через Java-бекенд.
   - *Database-per-Service* — `catalog-service` (`:8082`) має ізольовану БД `catalog_db`.
   - *Media Gallery Pattern* — окрема таблиця `product_media` з підтримкою кількох фото/відео, `is_main` та `sort_order`.
+
+---
+
+## Етап 3: Пошук та Scaling Reads (Redis + Elasticsearch)
+- **Специфікація:** `specs/stage-3-search-scaling-reads.md`
+- **Статус:** Pending Release
+- **Технології:** Redis (Spring Data Redis / Cache), Elasticsearch (`spring-data-elasticsearch`), Spring Cloud Gateway Rate Limiter.
+- **Паттерни:**
+  - *Scaling Reads (Cache-Aside + TTL + Cache Invalidation)* — кешування категорій та карток товарів у Redis для розвантаження PostgreSQL.
+  - *Read Model Projection (CQRS-lite)* — індексація товарів із PostgreSQL в Elasticsearch для повнотекстового й фасетного пошуку.

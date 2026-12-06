@@ -29,6 +29,7 @@
 - **Паттерни та AWS:** **Handling Large Blobs** — Pre-signed URLs для прямого завантаження фото/відео з React в **AWS S3**, роздача через CloudFront CDN.
 
 ## Етап 3: Пошук та Scaling Reads (Elasticsearch + Redis)
+- **Статус:** Pending Release (`specs/stage-3-search-scaling-reads.md`)
 - **Сервіс:** `catalog-service` + `search-indexer`
 - **Функціонал:** Швидкий повнотекстовий пошук по великому каталогу, фільтри за категоріями/характеристиками, популярні товари.
 - **Паттерни та технології:** **Scaling Reads** — **Redis** (cache-aside для карток товарів і категорій), **Elasticsearch** (індексація та фасетний пошук).

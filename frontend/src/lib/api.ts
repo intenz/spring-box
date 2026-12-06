@@ -316,7 +316,10 @@ export interface ListProductsParams {
 }
 
 export const catalogApi = {
-  listSegments: () => apiFetch<SegmentItem[]>("/catalog/segments"),
+  listSegments: (options?: { includeEmpty?: boolean }) =>
+    apiFetch<SegmentItem[]>(
+      options?.includeEmpty ? "/catalog/segments?includeEmpty=true" : "/catalog/segments"
+    ),
   listProducts: (params?: ListProductsParams): Promise<CursorPageResponse<ProductItem>> => {
     const sp = new URLSearchParams();
     if (params?.q) sp.set("q", params.q);

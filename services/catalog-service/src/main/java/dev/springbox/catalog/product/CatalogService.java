@@ -29,6 +29,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,12 +63,14 @@ public class CatalogService {
         this.objectMapper = objectMapper;
     }
 
-    @Cacheable("catalog:segments")
+    @Cacheable(value = "catalog:segments", key = "#includeEmpty")
     @Transactional(readOnly = true)
-    public List<SegmentResource> listSegmentsWithCategories() {
+    public List<SegmentResource> listSegmentsWithCategories(boolean includeEmpty) {
         List<SegmentEntity> segments = segmentRepository.findAllByOrderBySortOrderAscNameAsc();
-        Map<UUID, List<CategoryResource>> categoriesBySegment = categoryRepository
-                .findByStatusOrderBySortOrderAscNameAsc(CategoryStatus.ACTIVE)
+        List<CategoryEntity> activeCategories = includeEmpty
+                ? categoryRepository.findByStatusOrderBySortOrderAscNameAsc(CategoryStatus.ACTIVE)
+                : categoryRepository.findActiveWithProducts(CategoryStatus.ACTIVE, ProductStatus.ACTIVE);
+        Map<UUID, List<CategoryResource>> categoriesBySegment = activeCategories
                 .stream()
                 .map(c -> new CategoryResource(c.getId(), c.getSegmentId(), c.getName(), c.getSlug(), c.getSortOrder()))
                 .collect(Collectors.groupingBy(CategoryResource::segmentId));
@@ -80,6 +83,7 @@ public class CatalogService {
                         s.getSortOrder(),
                         categoriesBySegment.getOrDefault(s.getId(), List.of())
                 ))
+                .filter(s -> includeEmpty || !s.categories().isEmpty())
                 .toList();
     }
 
@@ -119,7 +123,10 @@ public class CatalogService {
         return toProductResourceList(products);
     }
 
-    @CacheEvict(value = "catalog:product", key = "#result.id()")
+    @Caching(evict = {
+            @CacheEvict(value = "catalog:product", key = "#result.id()"),
+            @CacheEvict(value = "catalog:segments", allEntries = true)
+    })
     @Transactional
     public ProductResource createProduct(String sellerSub, CreateProductRequest request) {
         if (!categoryRepository.existsById(request.categoryId())) {
@@ -143,7 +150,10 @@ public class CatalogService {
         return ProductResource.from(saved, parseAttributes(saved.getAttributesJson()), List.of());
     }
 
-    @CacheEvict(value = "catalog:product", key = "#productId")
+    @Caching(evict = {
+            @CacheEvict(value = "catalog:product", key = "#productId"),
+            @CacheEvict(value = "catalog:segments", allEntries = true)
+    })
     @Transactional
     public ProductResource updateProduct(UUID productId, String callerSub, boolean isAdmin, UpdateProductRequest request) {
         ProductEntity product = findOwnedProduct(productId, callerSub, isAdmin);
@@ -176,7 +186,10 @@ public class CatalogService {
         return ProductResource.from(saved, parseAttributes(saved.getAttributesJson()), media);
     }
 
-    @CacheEvict(value = "catalog:product", key = "#productId")
+    @Caching(evict = {
+            @CacheEvict(value = "catalog:product", key = "#productId"),
+            @CacheEvict(value = "catalog:segments", allEntries = true)
+    })
     @Transactional
     public void deleteProduct(UUID productId, String callerSub, boolean isAdmin) {
         ProductEntity product = findOwnedProduct(productId, callerSub, isAdmin);

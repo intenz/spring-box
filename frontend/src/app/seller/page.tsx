@@ -10,8 +10,8 @@ export default function SellerPage() {
   const queryClient = useQueryClient();
 
   const segmentsQuery = useQuery({
-    queryKey: ["catalog", "segments"],
-    queryFn: catalogApi.listSegments,
+    queryKey: ["catalog", "segments", "all"],
+    queryFn: () => catalogApi.listSegments({ includeEmpty: true }),
   });
 
   const myProductsQuery = useQuery({

@@ -43,7 +43,7 @@ export default function HomePage() {
 
   const segmentsQuery = useQuery({
     queryKey: ["catalog", "segments"],
-    queryFn: catalogApi.listSegments,
+    queryFn: () => catalogApi.listSegments(),
     staleTime: 5 * 60 * 1000,
   });
 

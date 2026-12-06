@@ -367,13 +367,21 @@ class CatalogIntegrationTest {
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.sortOrder").value(10));
 
-        // Approved category now appears in public /api/v1/catalog/segments
-        String publicSegmentsAfter = mockMvc.perform(get("/api/v1/catalog/segments"))
+        // Approved empty category is hidden from buyer segments by default, but visible with includeEmpty=true
+        String buyerSegmentsAfter = mockMvc.perform(get("/api/v1/catalog/segments"))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        assertTrue(publicSegmentsAfter.contains(suggestedId));
+        assertFalse(buyerSegmentsAfter.contains(suggestedId));
+
+        String sellerSegmentsAfter = mockMvc.perform(get("/api/v1/catalog/segments")
+                        .param("includeEmpty", "true"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertTrue(sellerSegmentsAfter.contains(suggestedId));
 
         // Deleting a category that has products -> 409 Conflict
         mockMvc.perform(delete("/api/v1/admin/categories/{id}", "22222222-2222-2222-2222-222222222201")

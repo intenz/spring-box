@@ -24,8 +24,8 @@ public class PublicCatalogController {
     }
 
     @GetMapping("/segments")
-    public List<SegmentResource> listSegments() {
-        return catalogService.listSegmentsWithCategories();
+    public List<SegmentResource> listSegments(@RequestParam(defaultValue = "false") boolean includeEmpty) {
+        return catalogService.listSegmentsWithCategories(includeEmpty);
     }
 
     @GetMapping("/products")

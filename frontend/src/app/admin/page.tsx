@@ -84,8 +84,8 @@ export default function AdminPage() {
   });
 
   const segmentsQuery = useQuery({
-    queryKey: ["catalog", "segments"],
-    queryFn: catalogApi.listSegments,
+    queryKey: ["catalog", "segments", "all"],
+    queryFn: () => catalogApi.listSegments({ includeEmpty: true }),
   });
 
   const categoriesQuery = useQuery({

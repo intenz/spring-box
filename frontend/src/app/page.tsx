@@ -102,7 +102,7 @@ export default function HomePage() {
             <span>Spring Box</span>
           </Link>
 
-          <form onSubmit={handleSearch} className="flex-1 max-w-2xl mx-4 hidden sm:flex">
+          <form onSubmit={handleSearch} className="flex-1 max-w-2xl mx-2 sm:mx-4 flex">
             <input
               type="text"
               value={searchInput}

@@ -1,10 +1,12 @@
 package dev.springbox.catalog.seller;
 
+import dev.springbox.catalog.dto.CatalogDtos.AdminCategoryResource;
 import dev.springbox.catalog.dto.CatalogDtos.ProductMediaResource;
 import dev.springbox.catalog.dto.CatalogDtos.ProductResource;
 import dev.springbox.catalog.dto.CatalogRequests.AttachMediaRequest;
 import dev.springbox.catalog.dto.CatalogRequests.CreateProductRequest;
 import dev.springbox.catalog.dto.CatalogRequests.PresignMediaRequest;
+import dev.springbox.catalog.dto.CatalogRequests.SuggestCategoryRequest;
 import dev.springbox.catalog.dto.CatalogRequests.UpdateProductRequest;
 import dev.springbox.catalog.media.MediaStorageService;
 import dev.springbox.catalog.media.MediaStorageService.PresignResult;
@@ -99,6 +101,15 @@ public class SellerCatalogController {
             Authentication auth
     ) {
         catalogService.deleteMedia(productId, mediaId, jwt.getSubject(), isAdmin(auth));
+    }
+
+    @PostMapping("/categories/suggest")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AdminCategoryResource suggestCategory(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody SuggestCategoryRequest request
+    ) {
+        return catalogService.suggestCategory(jwt.getSubject(), request);
     }
 
     private boolean isAdmin(Authentication auth) {

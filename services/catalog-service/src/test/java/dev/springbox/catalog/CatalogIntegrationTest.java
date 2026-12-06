@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -289,5 +290,109 @@ class CatalogIntegrationTest {
         mockMvc.perform(get("/api/v1/catalog/products")
                         .param("cursor", "!!!not-base64!!!"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void sellerCanSuggestCategoryAndAdminCanListApproveAndDelete() throws Exception {
+        // Seller cannot access admin category endpoints
+        mockMvc.perform(get("/api/v1/admin/categories")
+                        .with(jwt().jwt(j -> j.subject("seller-cat"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SELLER"))))
+                .andExpect(status().isForbidden());
+
+        // Seller suggests a new category -> 201 PENDING
+        String suggestJson = mockMvc.perform(post("/api/v1/seller/categories/suggest")
+                        .with(jwt().jwt(j -> j.subject("seller-cat"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SELLER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "segmentId": "11111111-1111-1111-1111-111111111101",
+                                  "name": "Ігрові консолі"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.createdBySub").value("seller-cat"))
+                .andExpect(jsonPath("$.slug").value("ihrovi-konsoli"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String suggestedId = objectMapper.readTree(suggestJson).get("id").asText();
+
+        // Duplicate suggestion -> 409 Conflict
+        mockMvc.perform(post("/api/v1/seller/categories/suggest")
+                        .with(jwt().jwt(j -> j.subject("seller-cat"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SELLER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "segmentId": "11111111-1111-1111-1111-111111111101",
+                                  "name": "Ігрові консолі"
+                                }
+                                """))
+                .andExpect(status().isConflict());
+
+        // PENDING category must NOT appear in public /api/v1/catalog/segments
+        String publicSegmentsBefore = mockMvc.perform(get("/api/v1/catalog/segments"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertFalse(publicSegmentsBefore.contains(suggestedId));
+
+        // Admin lists categories and sees the PENDING category
+        String adminList = mockMvc.perform(get("/api/v1/admin/categories")
+                        .with(jwt().jwt(j -> j.subject("admin-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertTrue(adminList.contains(suggestedId));
+
+        // Admin approves PENDING -> ACTIVE
+        mockMvc.perform(patch("/api/v1/admin/categories/{id}", suggestedId)
+                        .with(jwt().jwt(j -> j.subject("admin-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "status": "ACTIVE",
+                                  "sortOrder": 10
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.sortOrder").value(10));
+
+        // Approved category now appears in public /api/v1/catalog/segments
+        String publicSegmentsAfter = mockMvc.perform(get("/api/v1/catalog/segments"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertTrue(publicSegmentsAfter.contains(suggestedId));
+
+        // Deleting a category that has products -> 409 Conflict
+        mockMvc.perform(delete("/api/v1/admin/categories/{id}", "22222222-2222-2222-2222-222222222201")
+                        .with(jwt().jwt(j -> j.subject("admin-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isConflict());
+
+        // Admin deletes unused category -> 204 No Content
+        mockMvc.perform(delete("/api/v1/admin/categories/{id}", suggestedId)
+                        .with(jwt().jwt(j -> j.subject("admin-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isNoContent());
+
+        // Deleted category no longer in public segments
+        String publicSegmentsDeleted = mockMvc.perform(get("/api/v1/catalog/segments"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertFalse(publicSegmentsDeleted.contains(suggestedId));
     }
 }

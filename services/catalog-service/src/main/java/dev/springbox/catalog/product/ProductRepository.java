@@ -28,4 +28,6 @@ public interface ProductRepository extends JpaRepository<ProductEntity, UUID>, P
     );
 
     List<ProductEntity> findBySellerSubOrderByCreatedAtDesc(String sellerSub);
+
+    boolean existsByCategoryId(UUID categoryId);
 }

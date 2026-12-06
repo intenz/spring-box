@@ -1,5 +1,6 @@
 package dev.springbox.catalog.product;
 
+import dev.springbox.catalog.dto.CatalogDtos.AdminCategoryResource;
 import dev.springbox.catalog.dto.CatalogDtos.CategoryResource;
 import dev.springbox.catalog.dto.CatalogDtos.CursorPageResponse;
 import dev.springbox.catalog.dto.CatalogDtos.ProductMediaResource;
@@ -9,15 +10,19 @@ import dev.springbox.catalog.dto.CatalogRequests.AttachMediaRequest;
 import dev.springbox.catalog.dto.CatalogRequests.CreateCategoryRequest;
 import dev.springbox.catalog.dto.CatalogRequests.CreateProductRequest;
 import dev.springbox.catalog.dto.CatalogRequests.CreateSegmentRequest;
+import dev.springbox.catalog.dto.CatalogRequests.SuggestCategoryRequest;
+import dev.springbox.catalog.dto.CatalogRequests.UpdateCategoryRequest;
 import dev.springbox.catalog.dto.CatalogRequests.UpdateProductRequest;
 import dev.springbox.catalog.media.MediaStorageService;
 import dev.springbox.catalog.segment.CategoryEntity;
 import dev.springbox.catalog.segment.CategoryRepository;
+import dev.springbox.catalog.segment.CategoryStatus;
 import dev.springbox.catalog.segment.SegmentEntity;
 import dev.springbox.catalog.segment.SegmentRepository;
 import dev.springbox.catalog.product.ProductRepositoryCustom.ProductSlice;
 import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -62,7 +67,7 @@ public class CatalogService {
     public List<SegmentResource> listSegmentsWithCategories() {
         List<SegmentEntity> segments = segmentRepository.findAllByOrderBySortOrderAscNameAsc();
         Map<UUID, List<CategoryResource>> categoriesBySegment = categoryRepository
-                .findAllByOrderBySortOrderAscNameAsc()
+                .findByStatusOrderBySortOrderAscNameAsc(CategoryStatus.ACTIVE)
                 .stream()
                 .map(c -> new CategoryResource(c.getId(), c.getSegmentId(), c.getName(), c.getSlug(), c.getSortOrder()))
                 .collect(Collectors.groupingBy(CategoryResource::segmentId));
@@ -209,11 +214,39 @@ public class CatalogService {
         mediaRepository.delete(media);
     }
 
+    @Transactional(readOnly = true)
+    public List<AdminCategoryResource> listAdminCategories() {
+        Map<UUID, SegmentEntity> segmentsById = segmentRepository.findAllByOrderBySortOrderAscNameAsc()
+                .stream()
+                .collect(Collectors.toMap(SegmentEntity::getId, s -> s));
+
+        return categoryRepository.findAllByOrderBySortOrderAscNameAsc()
+                .stream()
+                .sorted(Comparator
+                        .comparingInt((CategoryEntity c) -> {
+                            SegmentEntity seg = segmentsById.get(c.getSegmentId());
+                            return seg != null ? seg.getSortOrder() : Integer.MAX_VALUE;
+                        })
+                        .thenComparingInt(CategoryEntity::getSortOrder)
+                        .thenComparing(CategoryEntity::getName))
+                .map(c -> {
+                    SegmentEntity seg = segmentsById.get(c.getSegmentId());
+                    String segmentName = seg != null ? seg.getName() : "";
+                    return AdminCategoryResource.from(c, segmentName);
+                })
+                .toList();
+    }
+
     @CacheEvict(value = "catalog:segments", allEntries = true)
     @Transactional
     public SegmentResource createSegment(CreateSegmentRequest request) {
+        String name = request.name().trim();
+        String slug = request.slug().trim().toLowerCase();
+        if (segmentRepository.existsBySlug(slug) || segmentRepository.existsByNameIgnoreCase(name)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Segment with this name or slug already exists");
+        }
         SegmentEntity segment = segmentRepository.save(new SegmentEntity(
-                UUID.randomUUID(), request.name().trim(), request.slug().trim(), request.sortOrder()
+                UUID.randomUUID(), name, slug, request.sortOrder()
         ));
         return new SegmentResource(segment.getId(), segment.getName(), segment.getSlug(), segment.getSortOrder(), List.of());
     }
@@ -224,10 +257,97 @@ public class CatalogService {
         if (!segmentRepository.existsById(request.segmentId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Segment not found");
         }
+        String name = request.name().trim();
+        String slug = request.slug().trim().toLowerCase();
+        if (categoryRepository.existsBySlug(slug) || categoryRepository.existsByNameIgnoreCase(name)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Category with this name or slug already exists");
+        }
         CategoryEntity category = categoryRepository.save(new CategoryEntity(
-                UUID.randomUUID(), request.segmentId(), request.name().trim(), request.slug().trim(), request.sortOrder()
+                UUID.randomUUID(), request.segmentId(), name, slug, request.sortOrder(), CategoryStatus.ACTIVE, null
         ));
         return new CategoryResource(category.getId(), category.getSegmentId(), category.getName(), category.getSlug(), category.getSortOrder());
+    }
+
+    @CacheEvict(value = "catalog:segments", allEntries = true)
+    @Transactional
+    public AdminCategoryResource updateCategory(UUID id, UpdateCategoryRequest request) {
+        CategoryEntity category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found"));
+
+        if (request.segmentId() != null) {
+            if (!segmentRepository.existsById(request.segmentId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Segment not found");
+            }
+            category.setSegmentId(request.segmentId());
+        }
+        if (request.name() != null && !request.name().isBlank()) {
+            String name = request.name().trim();
+            if (categoryRepository.existsByNameIgnoreCaseAndIdNot(name, id)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Category with this name already exists");
+            }
+            category.setName(name);
+        }
+        if (request.slug() != null && !request.slug().isBlank()) {
+            String slug = request.slug().trim().toLowerCase();
+            if (categoryRepository.existsBySlugAndIdNot(slug, id)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Category with this slug already exists");
+            }
+            category.setSlug(slug);
+        }
+        if (request.sortOrder() != null) {
+            category.setSortOrder(request.sortOrder());
+        }
+        if (request.status() != null) {
+            category.setStatus(request.status());
+        }
+
+        CategoryEntity saved = categoryRepository.save(category);
+        String segmentName = segmentRepository.findById(saved.getSegmentId())
+                .map(SegmentEntity::getName)
+                .orElse("");
+        return AdminCategoryResource.from(saved, segmentName);
+    }
+
+    @CacheEvict(value = "catalog:segments", allEntries = true)
+    @Transactional
+    public void deleteCategory(UUID id) {
+        CategoryEntity category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found"));
+        if (productRepository.existsByCategoryId(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Category has products and cannot be deleted");
+        }
+        categoryRepository.delete(category);
+    }
+
+    @Transactional
+    public AdminCategoryResource suggestCategory(String sellerSub, SuggestCategoryRequest request) {
+        SegmentEntity segment = segmentRepository.findById(request.segmentId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Segment not found"));
+
+        String name = request.name().trim();
+        if (categoryRepository.existsByNameIgnoreCase(name)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Category with this name already exists");
+        }
+
+        String baseSlug = transliterateToSlug(name);
+        String slug = baseSlug.isBlank()
+                ? "category-" + UUID.randomUUID().toString().substring(0, 8)
+                : baseSlug;
+
+        if (categoryRepository.existsBySlug(slug)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Category with this slug already exists");
+        }
+
+        CategoryEntity saved = categoryRepository.save(new CategoryEntity(
+                UUID.randomUUID(),
+                segment.getId(),
+                name,
+                slug,
+                0,
+                CategoryStatus.PENDING,
+                sellerSub
+        ));
+        return AdminCategoryResource.from(saved, segment.getName());
     }
 
     private ProductEntity findOwnedProduct(UUID productId, String callerSub, boolean isAdmin) {
@@ -294,5 +414,56 @@ public class CatalogService {
     private String toSlug(String input) {
         String clean = input.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
         return clean.isBlank() ? "product" : clean;
+    }
+
+    private String transliterateToSlug(String input) {
+        StringBuilder sb = new StringBuilder();
+        String lower = input.toLowerCase();
+        for (int i = 0; i < lower.length(); i++) {
+            char ch = lower.charAt(i);
+            sb.append(switch (ch) {
+                case 'а' -> "a";
+                case 'б' -> "b";
+                case 'в' -> "v";
+                case 'г' -> "h";
+                case 'ґ' -> "g";
+                case 'д' -> "d";
+                case 'е' -> "e";
+                case 'є' -> "ye";
+                case 'ж' -> "zh";
+                case 'з' -> "z";
+                case 'и' -> "y";
+                case 'і' -> "i";
+                case 'ї' -> "yi";
+                case 'й' -> "y";
+                case 'к' -> "k";
+                case 'л' -> "l";
+                case 'м' -> "m";
+                case 'н' -> "n";
+                case 'о' -> "o";
+                case 'п' -> "p";
+                case 'р' -> "r";
+                case 'с' -> "s";
+                case 'т' -> "t";
+                case 'у' -> "u";
+                case 'ф' -> "f";
+                case 'х' -> "kh";
+                case 'ц' -> "ts";
+                case 'ч' -> "ch";
+                case 'ш' -> "sh";
+                case 'щ' -> "shch";
+                case 'ь', '\'', '’' -> "";
+                case 'ю' -> "yu";
+                case 'я' -> "ya";
+                case 'ы' -> "y";
+                case 'э' -> "e";
+                case 'ё' -> "yo";
+                case 'ъ' -> "";
+                default -> String.valueOf(ch);
+            });
+        }
+        return sb.toString()
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("(^-|-$)", "");
     }
 }

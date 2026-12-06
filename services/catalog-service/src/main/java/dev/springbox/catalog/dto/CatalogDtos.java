@@ -4,6 +4,8 @@ import dev.springbox.catalog.product.MediaType;
 import dev.springbox.catalog.product.ProductEntity;
 import dev.springbox.catalog.product.ProductMediaEntity;
 import dev.springbox.catalog.product.ProductStatus;
+import dev.springbox.catalog.segment.CategoryEntity;
+import dev.springbox.catalog.segment.CategoryStatus;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -16,6 +18,30 @@ public final class CatalogDtos {
     }
 
     public record CategoryResource(UUID id, UUID segmentId, String name, String slug, int sortOrder) {
+    }
+
+    public record AdminCategoryResource(
+            UUID id,
+            UUID segmentId,
+            String segmentName,
+            String name,
+            String slug,
+            int sortOrder,
+            CategoryStatus status,
+            String createdBySub
+    ) {
+        public static AdminCategoryResource from(CategoryEntity entity, String segmentName) {
+            return new AdminCategoryResource(
+                    entity.getId(),
+                    entity.getSegmentId(),
+                    segmentName,
+                    entity.getName(),
+                    entity.getSlug(),
+                    entity.getSortOrder(),
+                    entity.getStatus(),
+                    entity.getCreatedBySub()
+            );
+        }
     }
 
     public record SegmentResource(UUID id, String name, String slug, int sortOrder, List<CategoryResource> categories) {

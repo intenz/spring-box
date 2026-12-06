@@ -207,6 +207,11 @@ export const usersApi = {
 export const sellerApi = {
   getDashboard: () =>
     apiFetch<{ status: string; message: string }>("/seller/dashboard"),
+  suggestCategory: (payload: { segmentId: string; name: string }) =>
+    apiFetch<AdminCategoryItem>("/seller/categories/suggest", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 export const adminApi = {
@@ -220,12 +225,25 @@ export const adminApi = {
 
 export type MediaType = "IMAGE" | "VIDEO";
 
+export type CategoryStatus = "ACTIVE" | "PENDING" | "ARCHIVED";
+
 export interface CategoryItem {
   id: string;
   segmentId: string;
   name: string;
   slug: string;
   sortOrder: number;
+}
+
+export interface AdminCategoryItem {
+  id: string;
+  segmentId: string;
+  segmentName: string;
+  name: string;
+  slug: string;
+  sortOrder: number;
+  status: CategoryStatus;
+  createdBySub: string | null;
 }
 
 export interface SegmentItem {
@@ -338,4 +356,39 @@ export const sellerCatalogApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+};
+
+export const adminCatalogApi = {
+  listCategories: () => apiFetch<AdminCategoryItem[]>("/admin/categories"),
+  createSegment: (payload: { name: string; slug: string; sortOrder: number }) =>
+    apiFetch<SegmentItem>("/admin/segments", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  createCategory: (payload: {
+    segmentId: string;
+    name: string;
+    slug: string;
+    sortOrder: number;
+  }) =>
+    apiFetch<CategoryItem>("/admin/categories", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateCategory: (
+    id: string,
+    payload: {
+      segmentId?: string;
+      name?: string;
+      slug?: string;
+      sortOrder?: number;
+      status?: CategoryStatus;
+    }
+  ) =>
+    apiFetch<AdminCategoryItem>(`/admin/categories/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteCategory: (id: string) =>
+    apiFetch<void>(`/admin/categories/${id}`, { method: "DELETE" }),
 };

@@ -2,9 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
-import { Trash2, Upload } from "lucide-react";
-import { catalogApi, MediaType, sellerCatalogApi } from "@/lib/api";
+import { useMemo, useState } from "react";
+import { Search, Trash2, Upload } from "lucide-react";
+import { catalogApi, MediaType, sellerApi, sellerCatalogApi } from "@/lib/api";
 
 export default function SellerPage() {
   const queryClient = useQueryClient();
@@ -19,9 +19,25 @@ export default function SellerPage() {
     queryFn: sellerCatalogApi.listMyProducts,
   });
 
-  const allCategories = (segmentsQuery.data ?? []).flatMap((s) =>
-    s.categories.map((c) => ({ ...c, segmentName: s.name }))
+  const segments = segmentsQuery.data ?? [];
+  const allCategories = useMemo(
+    () =>
+      segments.flatMap((s) =>
+        s.categories.map((c) => ({ ...c, segmentName: s.name }))
+      ),
+    [segments]
   );
+
+  const [categorySearch, setCategorySearch] = useState("");
+  const filteredCategories = useMemo(() => {
+    const q = categorySearch.trim().toLowerCase();
+    if (!q) return allCategories;
+    return allCategories.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.segmentName.toLowerCase().includes(q)
+    );
+  }, [allCategories, categorySearch]);
 
   const [categoryId, setCategoryId] = useState("");
   const [title, setTitle] = useState("");
@@ -31,9 +47,47 @@ export default function SellerPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
 
+  const [showSuggestForm, setShowSuggestForm] = useState(false);
+  const [suggestSegmentId, setSuggestSegmentId] = useState("");
+  const [suggestName, setSuggestName] = useState("");
+  const [suggestSuccess, setSuggestSuccess] = useState<string | null>(null);
+
+  const effectiveCategoryId = filteredCategories.some((c) => c.id === categoryId)
+    ? categoryId
+    : filteredCategories[0]?.id ?? "";
+
+  const effectiveSuggestSegmentId =
+    suggestSegmentId || segments[0]?.id || "";
+
+  const suggestMutation = useMutation({
+    mutationFn: () => {
+      const trimmedName = suggestName.trim();
+      if (!effectiveSuggestSegmentId) {
+        throw new Error("Оберіть сегмент для нової категорії");
+      }
+      if (!trimmedName) {
+        throw new Error("Введіть назву нової категорії");
+      }
+      return sellerApi.suggestCategory({
+        segmentId: effectiveSuggestSegmentId,
+        name: trimmedName,
+      });
+    },
+    onMutate: () => {
+      setSuggestSuccess(null);
+    },
+    onSuccess: (created) => {
+      setSuggestName("");
+      setSuggestSuccess(
+        `Пропозицію категорії «${created.name}» (${created.status}) надіслано адміністратору на схвалення.`
+      );
+      queryClient.invalidateQueries({ queryKey: ["catalog", "segments"] });
+    },
+  });
+
   const createMutation = useMutation({
     mutationFn: async () => {
-      const selectedCategory = categoryId || allCategories[0]?.id;
+      const selectedCategory = effectiveCategoryId;
       if (!selectedCategory) {
         throw new Error("Оберіть категорію");
       }
@@ -137,17 +191,102 @@ export default function SellerPage() {
 
           <div>
             <label className="block text-sm font-medium mb-1">Категорія</label>
+            <div className="relative mb-2">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={categorySearch}
+                onChange={(e) => setCategorySearch(e.target.value)}
+                placeholder="Пошук категорії..."
+                className="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-lg text-sm"
+              />
+            </div>
             <select
-              value={categoryId || allCategories[0]?.id || ""}
+              value={effectiveCategoryId}
               onChange={(e) => setCategoryId(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
             >
-              {allCategories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.segmentName} → {c.name}
+              {filteredCategories.length === 0 ? (
+                <option value="" disabled>
+                  Категорій не знайдено
                 </option>
-              ))}
+              ) : (
+                filteredCategories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.segmentName} → {c.name}
+                  </option>
+                ))
+              )}
             </select>
+
+            <div className="mt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSuggestForm((prev) => !prev);
+                  setSuggestSuccess(null);
+                  suggestMutation.reset();
+                }}
+                className="text-xs text-[#00a046] hover:underline font-medium"
+              >
+                {showSuggestForm
+                  ? "Сховати форму пропозиції"
+                  : "Не знайшли категорію? Запропонувати нову"}
+              </button>
+
+              {showSuggestForm && (
+                <div className="mt-2 p-3 rounded-lg border border-gray-200 bg-gray-50 space-y-2.5">
+                  {suggestSuccess && (
+                    <div className="p-2 rounded bg-green-50 text-[#00a046] text-xs border border-green-200">
+                      {suggestSuccess}
+                    </div>
+                  )}
+                  {suggestMutation.error && (
+                    <div className="p-2 rounded bg-red-50 text-red-700 text-xs border border-red-200">
+                      {suggestMutation.error.message}
+                    </div>
+                  )}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                      Сегмент
+                    </label>
+                    <select
+                      value={effectiveSuggestSegmentId}
+                      onChange={(e) => setSuggestSegmentId(e.target.value)}
+                      className="w-full px-2.5 py-1.5 border border-gray-300 rounded text-xs bg-white"
+                    >
+                      {segments.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                      Назва запропонованої категорії
+                    </label>
+                    <input
+                      type="text"
+                      value={suggestName}
+                      onChange={(e) => setSuggestName(e.target.value)}
+                      placeholder="Наприклад: Графічні планшети"
+                      className="w-full px-2.5 py-1.5 border border-gray-300 rounded text-xs bg-white"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={suggestMutation.isPending}
+                    onClick={() => suggestMutation.mutate()}
+                    className="px-3 py-1.5 rounded bg-[#00a046] hover:bg-[#008a3c] text-white text-xs font-medium disabled:opacity-50"
+                  >
+                    {suggestMutation.isPending
+                      ? "Надсилання..."
+                      : "Надіслати пропозицію"}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">

@@ -2,6 +2,7 @@ package dev.springbox.catalog.dto;
 
 import dev.springbox.catalog.product.MediaType;
 import dev.springbox.catalog.product.ProductStatus;
+import dev.springbox.catalog.segment.CategoryStatus;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -27,6 +28,21 @@ public final class CatalogRequests {
             @NotBlank String name,
             @NotBlank String slug,
             int sortOrder
+    ) {
+    }
+
+    public record UpdateCategoryRequest(
+            UUID segmentId,
+            String name,
+            String slug,
+            Integer sortOrder,
+            CategoryStatus status
+    ) {
+    }
+
+    public record SuggestCategoryRequest(
+            @NotNull UUID segmentId,
+            @NotBlank String name
     ) {
     }
 

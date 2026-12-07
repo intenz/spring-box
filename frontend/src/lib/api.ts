@@ -477,14 +477,14 @@ export const cartApi = {
 
 export const ordersApi = {
   checkout: (payload: CheckoutPayload, idempotencyKey: string) =>
-    apiFetch<OrderResource>("/orders/checkout", {
+    apiFetch<OrderResource>("/orders", {
       method: "POST",
       headers: {
         "Idempotency-Key": idempotencyKey,
       },
       body: JSON.stringify(payload),
     }),
-  listMy: () => apiFetch<OrderResource[]>("/orders"),
+  listMy: () => apiFetch<OrderResource[]>("/orders/my"),
   getById: (id: string) => apiFetch<OrderResource>(`/orders/${id}`),
   cancel: (id: string) =>
     apiFetch<OrderResource>(`/orders/${id}/cancel`, {

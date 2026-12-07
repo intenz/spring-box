@@ -39,7 +39,7 @@ export default function CartPage() {
   const items = cartQuery.data?.items ?? [];
   const totalAmount =
     cartQuery.data?.totalAmount ??
-    items.reduce((sum, item) => sum + item.subtotal, 0);
+    items.reduce((sum, item) => sum + item.lineTotal, 0);
   const currency = cartQuery.data?.currency ?? "UAH";
   const isMutating =
     setItemMutation.isPending ||
@@ -182,7 +182,7 @@ export default function CartPage() {
 
                   <div className="text-right min-w-[90px]">
                     <div className="text-sm font-bold text-gray-900">
-                      {item.subtotal.toLocaleString("uk-UA")} ₴
+                      {item.lineTotal.toLocaleString("uk-UA")} ₴
                     </div>
                   </div>
 

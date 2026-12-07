@@ -283,8 +283,8 @@ export default function SellerPage() {
                   <div className="text-xs text-gray-700 space-y-0.5">
                     {order.items.map((item, idx) => (
                       <div key={item.id ?? `${item.productId}-${idx}`}>
-                        {item.title} × {item.quantity} —{" "}
-                        {item.subtotal.toLocaleString("uk-UA")} ₴
+                        {item.titleSnapshot} × {item.quantity} —{" "}
+                        {item.lineTotal.toLocaleString("uk-UA")} ₴
                       </div>
                     ))}
                   </div>

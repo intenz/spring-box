@@ -402,7 +402,7 @@ export interface CartItem {
   price: number;
   currency?: string;
   quantity: number;
-  subtotal: number;
+  lineTotal: number;
   imageUrl?: string | null;
   stockQuantity?: number;
 }
@@ -428,10 +428,10 @@ export interface OrderItemResource {
   id?: string;
   productId: string;
   sellerSub?: string;
-  title: string;
-  unitPrice: number;
+  titleSnapshot: string;
+  priceSnapshot: number;
   quantity: number;
-  subtotal: number;
+  lineTotal: number;
   imageUrl?: string | null;
 }
 

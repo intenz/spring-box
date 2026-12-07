@@ -163,13 +163,13 @@ export default function OrdersPage() {
                         href={`/products/${item.productId}`}
                         className="text-gray-800 hover:text-[#00a046]"
                       >
-                        {item.title}{" "}
+                        {item.titleSnapshot}{" "}
                         <span className="text-xs text-gray-500">
                           × {item.quantity}
                         </span>
                       </Link>
                       <span className="font-medium text-gray-900 whitespace-nowrap">
-                        {item.subtotal.toLocaleString("uk-UA")} ₴
+                        {item.lineTotal.toLocaleString("uk-UA")} ₴
                       </span>
                     </div>
                   ))}

@@ -44,7 +44,7 @@ export default function CheckoutPage() {
   const items = cartQuery.data?.items ?? [];
   const totalAmount =
     cartQuery.data?.totalAmount ??
-    items.reduce((sum, item) => sum + item.subtotal, 0);
+    items.reduce((sum, item) => sum + item.lineTotal, 0);
 
   return (
     <div className="min-h-screen bg-[#f5f5f5]">
@@ -207,7 +207,7 @@ export default function CheckoutPage() {
                       </p>
                     </div>
                     <span className="font-medium text-gray-900 whitespace-nowrap">
-                      {item.subtotal.toLocaleString("uk-UA")} ₴
+                      {item.lineTotal.toLocaleString("uk-UA")} ₴
                     </span>
                   </div>
                 ))}

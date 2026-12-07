@@ -4,7 +4,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Search, ShoppingCart, User, Shield, Store, LogOut, Package } from "lucide-react";
+import { Search, ShoppingCart, User, Shield, Store, LogOut, Package, Loader2, Check } from "lucide-react";
 import { authApi, cartApi, catalogApi, ProductSort, usersApi } from "@/lib/api";
 
 export default function HomePage() {
@@ -17,6 +17,8 @@ export default function HomePage() {
   const [maxPriceInput, setMaxPriceInput] = useState("");
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sort, setSort] = useState<ProductSort>("newest");
+  const [recentlyAddedId, setRecentlyAddedId] = useState<string | null>(null);
+  const [cartToast, setCartToast] = useState<{ text: string; isError?: boolean } | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -95,8 +97,23 @@ export default function HomePage() {
 
   const addToCartMutation = useMutation({
     mutationFn: (productId: string) => cartApi.setItem(productId, 1),
-    onSuccess: () => {
+    onSuccess: (_data, productId) => {
       queryClient.invalidateQueries({ queryKey: ["cart"] });
+      setRecentlyAddedId(productId);
+      setCartToast({ text: "Товар додано в кошик" });
+      setTimeout(() => {
+        setRecentlyAddedId((prev) => (prev === productId ? null : prev));
+      }, 1500);
+      setTimeout(() => {
+        setCartToast(null);
+      }, 3000);
+    },
+    onError: (err) => {
+      setCartToast({
+        text: err instanceof Error ? err.message : "Не вдалося додати товар",
+        isError: true,
+      });
+      setTimeout(() => setCartToast(null), 3500);
     },
   });
 
@@ -398,13 +415,29 @@ export default function HomePage() {
                             addToCartMutation.variables === product.id)
                         }
                         onClick={() => handleAddToCart(product.id)}
-                        className="px-3 py-1.5 rounded-lg bg-[#00a046] hover:bg-[#008a3c] text-white text-xs font-medium flex items-center gap-1.5 disabled:opacity-50"
+                        className={`px-3 py-1.5 rounded-lg text-white text-xs font-medium flex items-center gap-1.5 disabled:opacity-50 transition-colors ${
+                          recentlyAddedId === product.id
+                            ? "bg-emerald-700"
+                            : "bg-[#00a046] hover:bg-[#008a3c]"
+                        }`}
                       >
-                        <ShoppingCart className="w-3.5 h-3.5" />
                         {addToCartMutation.isPending &&
-                        addToCartMutation.variables === product.id
-                          ? "Додавання..."
-                          : "Купити"}
+                        addToCartMutation.variables === product.id ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            Додаємо...
+                          </>
+                        ) : recentlyAddedId === product.id ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            Додано
+                          </>
+                        ) : (
+                          <>
+                            <ShoppingCart className="w-3.5 h-3.5" />
+                            Купити
+                          </>
+                        )}
                       </button>
                     </div>
                   </div>
@@ -427,6 +460,27 @@ export default function HomePage() {
           )}
         </section>
       </main>
+
+      {cartToast && (
+        <div
+          role="status"
+          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm flex items-center gap-3 ${
+            cartToast.isError
+              ? "bg-red-50 border-red-200 text-red-800"
+              : "bg-[#221f1f] border-gray-700 text-white"
+          }`}
+        >
+          <span>{cartToast.text}</span>
+          {!cartToast.isError && (
+            <Link
+              href="/cart"
+              className="text-[#00a046] font-semibold hover:underline"
+            >
+              Перейти в кошик →
+            </Link>
+          )}
+        </div>
+      )}
     </div>
   );
 }

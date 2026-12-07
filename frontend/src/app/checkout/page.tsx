@@ -16,6 +16,37 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("CASH_ON_DELIVERY");
   const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const [fieldErrors, setFieldErrors] = useState<{
+    recipientName?: string;
+    recipientPhone?: string;
+    shippingAddress?: string;
+  }>({});
+
+  const validateCheckoutForm = () => {
+    const errors: {
+      recipientName?: string;
+      recipientPhone?: string;
+      shippingAddress?: string;
+    } = {};
+
+    if (recipientName.trim().length < 2) {
+      errors.recipientName = "Введіть ім'я та прізвище (мінімум 2 символи)";
+    }
+
+    const normalizedPhone = recipientPhone.replace(/[\s()-]/g, "");
+    if (!/^(\+380|380|0)\d{9}$/.test(normalizedPhone)) {
+      errors.recipientPhone =
+        "Введіть коректний номер телефону (наприклад, +380501234567 або 0501234567)";
+    }
+
+    if (shippingAddress.trim().length < 5) {
+      errors.shippingAddress =
+        "Вкажіть повну адресу доставки (мінімум 5 символів)";
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
   const cartQuery = useQuery({
     queryKey: ["cart"],
@@ -87,8 +118,12 @@ export default function CheckoutPage() {
         {items.length > 0 && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <form
+              noValidate
               onSubmit={(e) => {
                 e.preventDefault();
+                if (!validateCheckoutForm()) {
+                  return;
+                }
                 checkoutMutation.mutate();
               }}
               className="lg:col-span-2 bg-white rounded-xl border border-gray-200 p-6 space-y-4"
@@ -111,10 +146,20 @@ export default function CheckoutPage() {
                   type="text"
                   required
                   value={recipientName}
-                  onChange={(e) => setRecipientName(e.target.value)}
+                  onChange={(e) => {
+                    setRecipientName(e.target.value);
+                    if (fieldErrors.recipientName) {
+                      setFieldErrors((prev) => ({ ...prev, recipientName: undefined }));
+                    }
+                  }}
                   placeholder="Наприклад: Іван Петренко"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-[#00a046]"
+                  className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:border-[#00a046] ${
+                    fieldErrors.recipientName ? "border-red-400" : "border-gray-300"
+                  }`}
                 />
+                {fieldErrors.recipientName && (
+                  <p className="text-xs text-red-600 mt-1">{fieldErrors.recipientName}</p>
+                )}
               </div>
 
               <div>
@@ -125,10 +170,20 @@ export default function CheckoutPage() {
                   type="tel"
                   required
                   value={recipientPhone}
-                  onChange={(e) => setRecipientPhone(e.target.value)}
+                  onChange={(e) => {
+                    setRecipientPhone(e.target.value);
+                    if (fieldErrors.recipientPhone) {
+                      setFieldErrors((prev) => ({ ...prev, recipientPhone: undefined }));
+                    }
+                  }}
                   placeholder="+380671234567"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-[#00a046]"
+                  className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:border-[#00a046] ${
+                    fieldErrors.recipientPhone ? "border-red-400" : "border-gray-300"
+                  }`}
                 />
+                {fieldErrors.recipientPhone && (
+                  <p className="text-xs text-red-600 mt-1">{fieldErrors.recipientPhone}</p>
+                )}
               </div>
 
               <div>
@@ -139,10 +194,20 @@ export default function CheckoutPage() {
                   required
                   rows={3}
                   value={shippingAddress}
-                  onChange={(e) => setShippingAddress(e.target.value)}
+                  onChange={(e) => {
+                    setShippingAddress(e.target.value);
+                    if (fieldErrors.shippingAddress) {
+                      setFieldErrors((prev) => ({ ...prev, shippingAddress: undefined }));
+                    }
+                  }}
                   placeholder="Місто, відділення пошти або вулиця та будинок"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-[#00a046]"
+                  className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:border-[#00a046] ${
+                    fieldErrors.shippingAddress ? "border-red-400" : "border-gray-300"
+                  }`}
                 />
+                {fieldErrors.shippingAddress && (
+                  <p className="text-xs text-red-600 mt-1">{fieldErrors.shippingAddress}</p>
+                )}
               </div>
 
               <div>

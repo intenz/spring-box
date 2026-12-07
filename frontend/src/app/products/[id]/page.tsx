@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Package, ShoppingCart } from "lucide-react";
+import { Package, ShoppingCart, Loader2 } from "lucide-react";
 import { ProductGallery } from "@/components/ProductGallery";
 import { cartApi, catalogApi, usersApi } from "@/lib/api";
 
@@ -140,7 +140,11 @@ export default function ProductDetailPage() {
                   onClick={handleAddToCart}
                   className="px-6 py-3 rounded-lg bg-[#00a046] hover:bg-[#008a3c] text-white font-medium text-sm flex items-center gap-2 disabled:opacity-50"
                 >
-                  <ShoppingCart className="w-4 h-4" />
+                  {addToCartMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <ShoppingCart className="w-4 h-4" />
+                  )}
                   {addToCartMutation.isPending ? "Додавання..." : "В кошик"}
                 </button>
                 {addedToCart && (

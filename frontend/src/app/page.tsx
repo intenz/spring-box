@@ -1,12 +1,15 @@
 "use client";
 
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Search, ShoppingCart, User, Shield, Store, LogOut } from "lucide-react";
-import { authApi, catalogApi, ProductSort, usersApi } from "@/lib/api";
+import { Search, ShoppingCart, User, Shield, Store, LogOut, Package } from "lucide-react";
+import { authApi, cartApi, catalogApi, ProductSort, usersApi } from "@/lib/api";
 
 export default function HomePage() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | undefined>();
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState<string | undefined>();
@@ -78,6 +81,33 @@ export default function HomePage() {
 
   const user = userQuery.data ?? null;
 
+  const cartQuery = useQuery({
+    queryKey: ["cart"],
+    queryFn: cartApi.getCart,
+    enabled: Boolean(user),
+    retry: false,
+  });
+
+  const cartCount =
+    cartQuery.data?.totalItems ??
+    cartQuery.data?.items.reduce((sum, item) => sum + item.quantity, 0) ??
+    0;
+
+  const addToCartMutation = useMutation({
+    mutationFn: (productId: string) => cartApi.setItem(productId, 1),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
+    },
+  });
+
+  const handleAddToCart = (productId: string) => {
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+    addToCartMutation.mutate(productId);
+  };
+
   const handleLogout = async () => {
     await authApi.logout();
     window.location.reload();
@@ -141,6 +171,13 @@ export default function HomePage() {
                   </Link>
                 )}
                 <Link
+                  href="/orders"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded hover:bg-white/10"
+                >
+                  <Package className="w-4 h-4" />
+                  Мої замовлення
+                </Link>
+                <Link
                   href="/profile"
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded hover:bg-white/10"
                 >
@@ -168,9 +205,18 @@ export default function HomePage() {
                 </Link>
               </>
             )}
-            <button className="p-2 rounded hover:bg-white/10" title="Кошик (Етап 5)">
+            <Link
+              href="/cart"
+              className="relative p-2 rounded hover:bg-white/10"
+              title="Кошик"
+            >
               <ShoppingCart className="w-5 h-5" />
-            </button>
+              {user && cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#00a046] text-white text-[11px] font-bold flex items-center justify-center">
+                  {cartCount}
+                </span>
+              )}
+            </Link>
           </nav>
         </div>
       </header>
@@ -303,12 +349,14 @@ export default function HomePage() {
               const mainPhoto =
                 product.media.find((m) => m.isMain) ?? product.media[0];
               return (
-                <Link
+                <div
                   key={product.id}
-                  href={`/products/${product.id}`}
                   className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-md transition-shadow flex flex-col"
                 >
-                  <div className="aspect-[4/3] bg-gray-50 flex items-center justify-center overflow-hidden">
+                  <Link
+                    href={`/products/${product.id}`}
+                    className="aspect-[4/3] bg-gray-50 flex items-center justify-center overflow-hidden"
+                  >
                     {mainPhoto ? (
                       <img
                         src={mainPhoto.url}
@@ -318,28 +366,49 @@ export default function HomePage() {
                     ) : (
                       <span className="text-xs text-gray-400">Без фото</span>
                     )}
-                  </div>
+                  </Link>
                   <div className="p-4 flex flex-col flex-1 justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-medium text-gray-900 line-clamp-2">
+                      <Link
+                        href={`/products/${product.id}`}
+                        className="text-sm font-medium text-gray-900 hover:text-[#00a046] line-clamp-2"
+                      >
                         {product.title}
-                      </h3>
+                      </Link>
                       {product.media.length > 1 && (
                         <span className="text-xs text-gray-400">
                           {product.media.length} фото/відео
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center justify-between pt-2">
-                      <span className="text-lg font-bold text-gray-900">
-                        {product.price.toLocaleString("uk-UA")} ₴
-                      </span>
-                      <span className="text-xs text-[#00a046]">
-                        {product.stockQuantity > 0 ? "Є в наявності" : "Немає"}
-                      </span>
+                    <div className="flex items-center justify-between pt-2 gap-2">
+                      <div>
+                        <span className="text-lg font-bold text-gray-900 block">
+                          {product.price.toLocaleString("uk-UA")} ₴
+                        </span>
+                        <span className="text-xs text-[#00a046]">
+                          {product.stockQuantity > 0 ? "Є в наявності" : "Немає"}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={
+                          product.stockQuantity <= 0 ||
+                          (addToCartMutation.isPending &&
+                            addToCartMutation.variables === product.id)
+                        }
+                        onClick={() => handleAddToCart(product.id)}
+                        className="px-3 py-1.5 rounded-lg bg-[#00a046] hover:bg-[#008a3c] text-white text-xs font-medium flex items-center gap-1.5 disabled:opacity-50"
+                      >
+                        <ShoppingCart className="w-3.5 h-3.5" />
+                        {addToCartMutation.isPending &&
+                        addToCartMutation.variables === product.id
+                          ? "Додавання..."
+                          : "Купити"}
+                      </button>
                     </div>
                   </div>
-                </Link>
+                </div>
               );
             })}
           </div>

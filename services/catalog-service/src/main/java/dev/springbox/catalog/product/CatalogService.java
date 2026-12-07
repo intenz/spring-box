@@ -10,6 +10,7 @@ import dev.springbox.catalog.dto.CatalogRequests.AttachMediaRequest;
 import dev.springbox.catalog.dto.CatalogRequests.CreateCategoryRequest;
 import dev.springbox.catalog.dto.CatalogRequests.CreateProductRequest;
 import dev.springbox.catalog.dto.CatalogRequests.CreateSegmentRequest;
+import dev.springbox.catalog.dto.CatalogRequests.StockAdjustmentItem;
 import dev.springbox.catalog.dto.CatalogRequests.SuggestCategoryRequest;
 import dev.springbox.catalog.dto.CatalogRequests.UpdateCategoryRequest;
 import dev.springbox.catalog.dto.CatalogRequests.UpdateProductRequest;
@@ -361,6 +362,38 @@ public class CatalogService {
                 sellerSub
         ));
         return AdminCategoryResource.from(saved, segment.getName());
+    }
+
+    @Caching(evict = {
+            @CacheEvict(value = "catalog:product", allEntries = true),
+            @CacheEvict(value = "catalog:segments", allEntries = true)
+    })
+    @Transactional
+    public void reserveStock(List<StockAdjustmentItem> items) {
+        for (StockAdjustmentItem item : items) {
+            int updated = productRepository.decrementStockIfAvailable(
+                    item.productId(),
+                    item.quantity(),
+                    ProductStatus.ACTIVE
+            );
+            if (updated == 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Insufficient stock or inactive product: " + item.productId()
+                );
+            }
+        }
+    }
+
+    @Caching(evict = {
+            @CacheEvict(value = "catalog:product", allEntries = true),
+            @CacheEvict(value = "catalog:segments", allEntries = true)
+    })
+    @Transactional
+    public void releaseStock(List<StockAdjustmentItem> items) {
+        for (StockAdjustmentItem item : items) {
+            productRepository.incrementStock(item.productId(), item.quantity());
+        }
     }
 
     private ProductEntity findOwnedProduct(UUID productId, String callerSub, boolean isAdmin) {

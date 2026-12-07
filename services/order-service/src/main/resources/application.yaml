@@ -1,0 +1,39 @@
+server:
+  port: 8083
+  shutdown: graceful
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: order-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: ${ORDER_DB_URL:jdbc:postgresql://localhost:5432/order_db}
+    username: ${ORDER_DB_USER:order_user}
+    password: ${ORDER_DB_PASSWORD:order_secret}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+app:
+  catalog:
+    base-url: ${CATALOG_SERVICE_URL:http://localhost:8082}
+  cart:
+    storage: ${CART_STORAGE:redis}
+  security:
+    local-jwt-secret: ${LOCAL_JWT_SECRET:springbox-local-dev-secret-key-min-32-bytes!}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

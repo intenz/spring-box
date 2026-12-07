@@ -395,3 +395,108 @@ export const adminCatalogApi = {
   deleteCategory: (id: string) =>
     apiFetch<void>(`/admin/categories/${id}`, { method: "DELETE" }),
 };
+
+export interface CartItem {
+  productId: string;
+  title: string;
+  price: number;
+  currency?: string;
+  quantity: number;
+  subtotal: number;
+  imageUrl?: string | null;
+  stockQuantity?: number;
+}
+
+export interface CartResource {
+  items: CartItem[];
+  totalAmount: number;
+  totalItems: number;
+  currency?: string;
+}
+
+export type OrderStatus =
+  | "NEW"
+  | "PAID"
+  | "PROCESSING"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED";
+
+export type PaymentMethod = "CASH_ON_DELIVERY" | "ONLINE_TEST";
+
+export interface OrderItemResource {
+  id?: string;
+  productId: string;
+  sellerSub?: string;
+  title: string;
+  unitPrice: number;
+  quantity: number;
+  subtotal: number;
+  imageUrl?: string | null;
+}
+
+export interface OrderResource {
+  id: string;
+  orderNumber?: string;
+  buyerSub?: string;
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  totalAmount: number;
+  currency: string;
+  shippingAddress: string;
+  recipientName: string;
+  recipientPhone: string;
+  items: OrderItemResource[];
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface CheckoutPayload {
+  shippingAddress: string;
+  recipientName: string;
+  recipientPhone: string;
+  paymentMethod: PaymentMethod;
+}
+
+export const cartApi = {
+  getCart: () => apiFetch<CartResource>("/cart", { skipAuthRedirect: true }),
+  setItem: (productId: string, quantity: number) =>
+    apiFetch<CartResource>(`/cart/items/${productId}`, {
+      method: "PUT",
+      body: JSON.stringify({ quantity }),
+    }),
+  removeItem: (productId: string) =>
+    apiFetch<CartResource>(`/cart/items/${productId}`, {
+      method: "DELETE",
+    }),
+  clearCart: () =>
+    apiFetch<void>("/cart", {
+      method: "DELETE",
+    }),
+};
+
+export const ordersApi = {
+  checkout: (payload: CheckoutPayload, idempotencyKey: string) =>
+    apiFetch<OrderResource>("/orders/checkout", {
+      method: "POST",
+      headers: {
+        "Idempotency-Key": idempotencyKey,
+      },
+      body: JSON.stringify(payload),
+    }),
+  listMy: () => apiFetch<OrderResource[]>("/orders"),
+  getById: (id: string) => apiFetch<OrderResource>(`/orders/${id}`),
+  cancel: (id: string) =>
+    apiFetch<OrderResource>(`/orders/${id}/cancel`, {
+      method: "POST",
+    }),
+};
+
+export const sellerOrdersApi = {
+  listOrders: () => apiFetch<OrderResource[]>("/seller/orders"),
+  updateStatus: (id: string, status: OrderStatus) =>
+    apiFetch<OrderResource>(`/seller/orders/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
+};

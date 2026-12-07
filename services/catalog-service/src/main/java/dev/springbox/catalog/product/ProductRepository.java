@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -30,4 +31,12 @@ public interface ProductRepository extends JpaRepository<ProductEntity, UUID>, P
     List<ProductEntity> findBySellerSubOrderByCreatedAtDesc(String sellerSub);
 
     boolean existsByCategoryId(UUID categoryId);
+
+    @Modifying
+    @Query("UPDATE ProductEntity p SET p.stockQuantity = p.stockQuantity - :qty WHERE p.id = :id AND p.stockQuantity >= :qty AND p.status = :activeStatus")
+    int decrementStockIfAvailable(@Param("id") UUID id, @Param("qty") int qty, @Param("activeStatus") ProductStatus activeStatus);
+
+    @Modifying
+    @Query("UPDATE ProductEntity p SET p.stockQuantity = p.stockQuantity + :qty WHERE p.id = :id")
+    int incrementStock(@Param("id") UUID id, @Param("qty") int qty);
 }

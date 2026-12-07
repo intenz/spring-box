@@ -403,4 +403,131 @@ class CatalogIntegrationTest {
                 .getContentAsString();
         assertFalse(publicSegmentsDeleted.contains(suggestedId));
     }
+
+    @Test
+    void internalStockReserveAndReleaseAreAtomicAndAuthenticated() throws Exception {
+        // Unauthenticated requests are rejected
+        mockMvc.perform(post("/api/v1/internal/stock/reserve")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "items": [
+                                    { "productId": "33333333-3333-3333-3333-333333333301", "quantity": 1 }
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        // Create two test products
+        String productAJson = mockMvc.perform(post("/api/v1/seller/products")
+                        .with(jwt().jwt(j -> j.subject("seller-stock"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SELLER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "categoryId": "22222222-2222-2222-2222-222222222201",
+                                  "title": "Stock Test Product A",
+                                  "description": "Item A",
+                                  "price": 1000.00,
+                                  "stockQuantity": 10,
+                                  "attributes": {}
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String productAId = objectMapper.readTree(productAJson).get("id").asText();
+
+        String productBJson = mockMvc.perform(post("/api/v1/seller/products")
+                        .with(jwt().jwt(j -> j.subject("seller-stock"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SELLER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "categoryId": "22222222-2222-2222-2222-222222222201",
+                                  "title": "Stock Test Product B",
+                                  "description": "Item B",
+                                  "price": 2000.00,
+                                  "stockQuantity": 2,
+                                  "attributes": {}
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String productBId = objectMapper.readTree(productBJson).get("id").asText();
+
+        // Warm cache for product A before reserve
+        mockMvc.perform(get("/api/v1/catalog/products/{id}", productAId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stockQuantity").value(10));
+
+        // 1. Reserve decrements stock (204)
+        mockMvc.perform(post("/api/v1/internal/stock/reserve")
+                        .with(jwt().jwt(j -> j.subject("buyer-stock"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_BUYER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "items": [
+                                    { "productId": "%s", "quantity": 3 },
+                                    { "productId": "%s", "quantity": 1 }
+                                  ]
+                                }
+                                """.formatted(productAId, productBId)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/catalog/products/{id}", productAId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stockQuantity").value(7));
+        mockMvc.perform(get("/api/v1/catalog/products/{id}", productBId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stockQuantity").value(1));
+
+        // 2. Reserve exceeding available stock on second item -> 409 Conflict and rolls back first item
+        mockMvc.perform(post("/api/v1/internal/stock/reserve")
+                        .with(jwt().jwt(j -> j.subject("buyer-stock"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_BUYER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "items": [
+                                    { "productId": "%s", "quantity": 2 },
+                                    { "productId": "%s", "quantity": 5 }
+                                  ]
+                                }
+                                """.formatted(productAId, productBId)))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(get("/api/v1/catalog/products/{id}", productAId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stockQuantity").value(7));
+        mockMvc.perform(get("/api/v1/catalog/products/{id}", productBId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stockQuantity").value(1));
+
+        // 3. Release restores stock (204)
+        mockMvc.perform(post("/api/v1/internal/stock/release")
+                        .with(jwt().jwt(j -> j.subject("buyer-stock"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_BUYER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "items": [
+                                    { "productId": "%s", "quantity": 3 },
+                                    { "productId": "%s", "quantity": 1 }
+                                  ]
+                                }
+                                """.formatted(productAId, productBId)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/catalog/products/{id}", productAId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stockQuantity").value(10));
+        mockMvc.perform(get("/api/v1/catalog/products/{id}", productBId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stockQuantity").value(2));
+    }
 }

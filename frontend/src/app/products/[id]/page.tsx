@@ -1,13 +1,37 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
+import { useState } from "react";
+import { Package, ShoppingCart } from "lucide-react";
 import { ProductGallery } from "@/components/ProductGallery";
-import { catalogApi } from "@/lib/api";
+import { cartApi, catalogApi, usersApi } from "@/lib/api";
 
 export default function ProductDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [addedToCart, setAddedToCart] = useState(false);
+
+  const userQuery = useQuery({
+    queryKey: ["users", "me"],
+    queryFn: usersApi.getMe,
+    retry: false,
+  });
+  const user = userQuery.data ?? null;
+
+  const cartQuery = useQuery({
+    queryKey: ["cart"],
+    queryFn: cartApi.getCart,
+    enabled: Boolean(user),
+    retry: false,
+  });
+
+  const cartCount =
+    cartQuery.data?.totalItems ??
+    cartQuery.data?.items.reduce((sum, item) => sum + item.quantity, 0) ??
+    0;
 
   const productQuery = useQuery({
     queryKey: ["catalog", "product", params.id],
@@ -15,16 +39,57 @@ export default function ProductDetailPage() {
     enabled: Boolean(params.id),
   });
 
+  const addToCartMutation = useMutation({
+    mutationFn: (productId: string) => cartApi.setItem(productId, 1),
+    onSuccess: () => {
+      setAddedToCart(true);
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
+    },
+  });
+
+  const handleAddToCart = () => {
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+    if (productQuery.data) {
+      addToCartMutation.mutate(productQuery.data.id);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#f5f5f5]">
       <header className="bg-[#221f1f] text-white px-4 py-3">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           <Link href="/" className="font-bold text-lg text-[#00a046]">
             BOX <span className="text-white">Spring Box</span>
           </Link>
-          <Link href="/" className="text-sm text-gray-300 hover:text-white">
-            ← До каталогу
-          </Link>
+          <div className="flex items-center gap-4 text-sm">
+            {user && (
+              <Link
+                href="/orders"
+                className="flex items-center gap-1.5 text-gray-300 hover:text-white"
+              >
+                <Package className="w-4 h-4" />
+                Мої замовлення
+              </Link>
+            )}
+            <Link
+              href="/cart"
+              className="relative p-1.5 rounded hover:bg-white/10"
+              title="Кошик"
+            >
+              <ShoppingCart className="w-5 h-5" />
+              {user && cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#00a046] text-white text-[11px] font-bold flex items-center justify-center">
+                  {cartCount}
+                </span>
+              )}
+            </Link>
+            <Link href="/" className="text-gray-300 hover:text-white">
+              ← До каталогу
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -64,6 +129,34 @@ export default function ProductDetailPage() {
                   {productQuery.data.currency}
                 </span>
               </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={
+                    productQuery.data.stockQuantity <= 0 ||
+                    addToCartMutation.isPending
+                  }
+                  onClick={handleAddToCart}
+                  className="px-6 py-3 rounded-lg bg-[#00a046] hover:bg-[#008a3c] text-white font-medium text-sm flex items-center gap-2 disabled:opacity-50"
+                >
+                  <ShoppingCart className="w-4 h-4" />
+                  {addToCartMutation.isPending ? "Додавання..." : "В кошик"}
+                </button>
+                {addedToCart && (
+                  <Link
+                    href="/cart"
+                    className="text-sm font-medium text-[#00a046] hover:underline"
+                  >
+                    Додано! Перейти до кошика →
+                  </Link>
+                )}
+              </div>
+              {addToCartMutation.error && (
+                <p className="text-sm text-red-600">
+                  {addToCartMutation.error.message}
+                </p>
+              )}
 
               {productQuery.data.description && (
                 <p className="text-sm text-gray-700 leading-relaxed">

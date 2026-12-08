@@ -41,8 +41,14 @@ build/
 **/dist/
 **/coverage/
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*.tsbuildinfo
 
 ### OS & Logs ###
 .DS_Store

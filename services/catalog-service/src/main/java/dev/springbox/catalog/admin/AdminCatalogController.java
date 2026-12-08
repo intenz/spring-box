@@ -6,7 +6,7 @@ import dev.springbox.catalog.dto.CatalogDtos.SegmentResource;
 import dev.springbox.catalog.dto.CatalogRequests.CreateCategoryRequest;
 import dev.springbox.catalog.dto.CatalogRequests.CreateSegmentRequest;
 import dev.springbox.catalog.dto.CatalogRequests.UpdateCategoryRequest;
-import dev.springbox.catalog.product.CatalogService;
+import dev.springbox.catalog.segment.CategoryManagementService;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -27,27 +27,27 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminCatalogController {
 
-    private final CatalogService catalogService;
+    private final CategoryManagementService categoryManagementService;
 
-    public AdminCatalogController(CatalogService catalogService) {
-        this.catalogService = catalogService;
+    public AdminCatalogController(CategoryManagementService categoryManagementService) {
+        this.categoryManagementService = categoryManagementService;
     }
 
     @GetMapping("/categories")
     public List<AdminCategoryResource> listCategories() {
-        return catalogService.listAdminCategories();
+        return categoryManagementService.listAdminCategories();
     }
 
     @PostMapping("/segments")
     @ResponseStatus(HttpStatus.CREATED)
     public SegmentResource createSegment(@Valid @RequestBody CreateSegmentRequest request) {
-        return catalogService.createSegment(request);
+        return categoryManagementService.createSegment(request);
     }
 
     @PostMapping("/categories")
     @ResponseStatus(HttpStatus.CREATED)
     public CategoryResource createCategory(@Valid @RequestBody CreateCategoryRequest request) {
-        return catalogService.createCategory(request);
+        return categoryManagementService.createCategory(request);
     }
 
     @PatchMapping("/categories/{id}")
@@ -55,12 +55,12 @@ public class AdminCatalogController {
             @PathVariable UUID id,
             @Valid @RequestBody UpdateCategoryRequest request
     ) {
-        return catalogService.updateCategory(id, request);
+        return categoryManagementService.updateCategory(id, request);
     }
 
     @DeleteMapping("/categories/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteCategory(@PathVariable UUID id) {
-        catalogService.deleteCategory(id);
+        categoryManagementService.deleteCategory(id);
     }
 }

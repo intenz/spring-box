@@ -3,7 +3,6 @@ package dev.springbox.catalog.catalog;
 import dev.springbox.catalog.dto.CatalogDtos.CursorPageResponse;
 import dev.springbox.catalog.dto.CatalogDtos.ProductResource;
 import dev.springbox.catalog.dto.CatalogDtos.SegmentResource;
-import dev.springbox.catalog.product.CatalogService;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -17,15 +16,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/catalog")
 public class PublicCatalogController {
 
-    private final CatalogService catalogService;
+    private final PublicCatalogService publicCatalogService;
 
-    public PublicCatalogController(CatalogService catalogService) {
-        this.catalogService = catalogService;
+    public PublicCatalogController(PublicCatalogService publicCatalogService) {
+        this.publicCatalogService = publicCatalogService;
     }
 
     @GetMapping("/segments")
     public List<SegmentResource> listSegments(@RequestParam(defaultValue = "false") boolean includeEmpty) {
-        return catalogService.listSegmentsWithCategories(includeEmpty);
+        return publicCatalogService.listSegmentsWithCategories(includeEmpty);
     }
 
     @GetMapping("/products")
@@ -40,13 +39,13 @@ public class PublicCatalogController {
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") int limit
     ) {
-        return catalogService.searchPublicProducts(
+        return publicCatalogService.searchPublicProducts(
                 q, categoryId, segmentId, minPrice, maxPrice, inStock, sort, cursor, limit
         );
     }
 
     @GetMapping("/products/{id}")
     public ProductResource getProduct(@PathVariable UUID id) {
-        return catalogService.getPublicProduct(id);
+        return publicCatalogService.getPublicProduct(id);
     }
 }

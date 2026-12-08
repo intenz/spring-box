@@ -10,7 +10,8 @@ import dev.springbox.catalog.dto.CatalogRequests.SuggestCategoryRequest;
 import dev.springbox.catalog.dto.CatalogRequests.UpdateProductRequest;
 import dev.springbox.catalog.media.MediaStorageService;
 import dev.springbox.catalog.media.MediaStorageService.PresignResult;
-import dev.springbox.catalog.product.CatalogService;
+import dev.springbox.catalog.product.SellerProductService;
+import dev.springbox.catalog.segment.CategoryManagementService;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -34,17 +35,23 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasAnyRole('SELLER', 'ADMIN')")
 public class SellerCatalogController {
 
-    private final CatalogService catalogService;
+    private final SellerProductService sellerProductService;
+    private final CategoryManagementService categoryManagementService;
     private final MediaStorageService mediaStorageService;
 
-    public SellerCatalogController(CatalogService catalogService, MediaStorageService mediaStorageService) {
-        this.catalogService = catalogService;
+    public SellerCatalogController(
+            SellerProductService sellerProductService,
+            CategoryManagementService categoryManagementService,
+            MediaStorageService mediaStorageService
+    ) {
+        this.sellerProductService = sellerProductService;
+        this.categoryManagementService = categoryManagementService;
         this.mediaStorageService = mediaStorageService;
     }
 
     @GetMapping("/products")
     public List<ProductResource> listMyProducts(@AuthenticationPrincipal Jwt jwt) {
-        return catalogService.listSellerProducts(jwt.getSubject());
+        return sellerProductService.listSellerProducts(jwt.getSubject());
     }
 
     @PostMapping("/products")
@@ -53,7 +60,7 @@ public class SellerCatalogController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody CreateProductRequest request
     ) {
-        return catalogService.createProduct(jwt.getSubject(), request);
+        return sellerProductService.createProduct(jwt.getSubject(), request);
     }
 
     @PatchMapping("/products/{id}")
@@ -63,7 +70,7 @@ public class SellerCatalogController {
             Authentication auth,
             @Valid @RequestBody UpdateProductRequest request
     ) {
-        return catalogService.updateProduct(id, jwt.getSubject(), isAdmin(auth), request);
+        return sellerProductService.updateProduct(id, jwt.getSubject(), isAdmin(auth), request);
     }
 
     @DeleteMapping("/products/{id}")
@@ -73,7 +80,7 @@ public class SellerCatalogController {
             @AuthenticationPrincipal Jwt jwt,
             Authentication auth
     ) {
-        catalogService.deleteProduct(id, jwt.getSubject(), isAdmin(auth));
+        sellerProductService.deleteProduct(id, jwt.getSubject(), isAdmin(auth));
     }
 
     @PostMapping("/media/presign")
@@ -89,7 +96,7 @@ public class SellerCatalogController {
             Authentication auth,
             @Valid @RequestBody AttachMediaRequest request
     ) {
-        return catalogService.attachMedia(id, jwt.getSubject(), isAdmin(auth), request);
+        return sellerProductService.attachMedia(id, jwt.getSubject(), isAdmin(auth), request);
     }
 
     @DeleteMapping("/products/{productId}/media/{mediaId}")
@@ -100,7 +107,7 @@ public class SellerCatalogController {
             @AuthenticationPrincipal Jwt jwt,
             Authentication auth
     ) {
-        catalogService.deleteMedia(productId, mediaId, jwt.getSubject(), isAdmin(auth));
+        sellerProductService.deleteMedia(productId, mediaId, jwt.getSubject(), isAdmin(auth));
     }
 
     @PostMapping("/categories/suggest")
@@ -109,7 +116,7 @@ public class SellerCatalogController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody SuggestCategoryRequest request
     ) {
-        return catalogService.suggestCategory(jwt.getSubject(), request);
+        return categoryManagementService.suggestCategory(jwt.getSubject(), request);
     }
 
     private boolean isAdmin(Authentication auth) {

@@ -53,6 +53,6 @@
 - **Паттерни та технології:** **Multi-Step Processes** (**Temporal** Saga), **Real-Time Updates** (SSE / WebSockets поверх Kafka).
 
 ## Етап 7: Продакшн-деплой на AWS
-- **Статус:** Planned
+- **Статус:** Pending Release (`specs/stage-7-aws-production-deploy.md`)
 - **Функціонал:** Повний деплой мікросервісів і фронтенду у продакшн.
 - **AWS-інфраструктура:** AWS API Gateway / ALB + ECS/EKS, RDS (PostgreSQL), ElastiCache (Redis), S3 + CloudFront, MSK (Kafka), HTTPS та CI/CD.

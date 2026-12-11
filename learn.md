@@ -49,3 +49,26 @@
 - **Паттерни:**
   - *Scaling Reads (Cache-Aside + TTL + Cache Invalidation)* — кешування категорій та карток товарів у Redis для розвантаження PostgreSQL.
   - *Full-Text & Trigram Search (`GIN` + `pg_trgm`)* — індексований пошук у PostgreSQL з ранжуванням та виправленням одруківок без окремого пошукового кластера.
+- **Що реалізовано на Етапі 3:**
+  - *Redis Cache-Aside + Token Bucket Rate Limiting:* кешування сегментів і карток товарів у `catalog-service` (з типізованим `JacksonJsonRedisSerializer`) та обмеження запитів на `api-gateway` (`RequestRateLimiter`).
+  - *PostgreSQL FTS (`tsvector` + `GIN`) + `pg_trgm` (`word_similarity`):* швидкий пошук із одруківками (`macbok` → `MacBook Pro 14"`), фасетні фільтри та Keyset / Cursor-пагінація зі складеними B-Tree індексами.
+  - *Керування категоріями та SOLID-рефакторинг:* кураторський каталог 25 категорій, модерація `PENDING`-заявок, розділення `CatalogService` на 4 SRP-сервіси (`PublicCatalogService`, `SellerProductService`, `CategoryManagementService`, `StockService`) та окремі UI-компоненти.
+
+## Етап 4 — Order Service, кошик у Redis та Керування залишками
+- **Ключові паттерни:**
+  - *Cart in Redis Hash (`cart:{buyerSub}`):* швидкий кошик із TTL 7 днів і підтягуванням актуальних цін та залишків із `catalog-service`.
+  - *Idempotent Checkout (`Idempotency-Key`):* унікальний ключ `(buyer_sub, idempotency_key)` захищає від дублювання замовлень при повторних кліках.
+  - *Dealing with Contention (атомарне списання залишку):* `UPDATE products SET stock_quantity = stock_quantity - :qty WHERE stock_quantity >= :qty` — запобігає overselling при одночасному замовленні останнього товару (`409 Conflict`).
+
+## Етап 5 — Event-Driven Architecture (Kafka), Interaction Service (Cassandra) та Observability
+- **Ключові паттерни:**
+  - *Transactional Outbox (`order_db.outbox_events`):* атомарне збереження подій `OrderCreated` / `OrderCancelled` у БД разом із замовленням і фонова публікація в Apache Kafka (KRaft) без втрати повідомлень.
+  - *Dead-Letter Queue (DLQ):* `DefaultErrorHandler` + `DeadLetterPublishingRecoverer` у `interaction-service` перенаправляє проблемні повідомлення після 3 спроб у `.dlq`.
+  - *Scaling Writes (`Apache Cassandra`):* лічильники переглядів, лайки та відгуки покупців пишуться в Cassandra без навантаження на PostgreSQL.
+  - *Observability:* `/actuator/prometheus` на всіх сервісах → Prometheus (`:9090`), логи → Loki (`:3100`), візуалізація → Grafana (`:3001`).
+
+## Етап 6 — Внутрішні платежі, Multi-Step Saga (Temporal) та Real-Time Updates (SSE)
+- **Ключові паттерни:**
+  - *Внутрішній `payment-service` (`payment_db`):* імітація платіжних намірів (`PENDING` → `SUCCEEDED` / `FAILED`) без залежності від зовнішніх платних шлюзів.
+  - *Multi-Step Saga (`Temporal` + компенсація):* оркестрація `PENDING_PAYMENT` → `PAID` або автоматична компенсація (`releaseStock` + `CANCELLED`) при відхиленні чи таймауті оплати.
+  - *Real-Time Updates (`Server-Sent Events`):* потік `/api/v1/orders/stream` (`SseEmitter` + `EventSource`) оновлює статуси замовлень у браузері миттєво без перезавантаження сторінки.

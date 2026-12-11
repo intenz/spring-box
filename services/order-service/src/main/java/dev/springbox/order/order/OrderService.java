@@ -4,6 +4,8 @@ import dev.springbox.order.cart.CartService;
 import dev.springbox.order.client.CatalogClient;
 import dev.springbox.order.client.CatalogClient.CatalogProduct;
 import dev.springbox.order.client.CatalogClient.StockItem;
+import dev.springbox.order.outbox.OutboxEventEntity;
+import dev.springbox.order.outbox.OutboxEventRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -16,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class OrderService {
@@ -35,15 +38,21 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final CartService cartService;
     private final CatalogClient catalogClient;
+    private final OutboxEventRepository outboxEventRepository;
+    private final ObjectMapper objectMapper;
 
     public OrderService(
             OrderRepository orderRepository,
             CartService cartService,
-            CatalogClient catalogClient
+            CatalogClient catalogClient,
+            OutboxEventRepository outboxEventRepository,
+            ObjectMapper objectMapper
     ) {
         this.orderRepository = orderRepository;
         this.cartService = cartService;
         this.catalogClient = catalogClient;
+        this.outboxEventRepository = outboxEventRepository;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional
@@ -124,6 +133,7 @@ public class OrderService {
             throw ex;
         }
 
+        saveOutboxEvent(saved, "OrderCreated");
         cartService.clearCart(buyerSub);
         return new CreateOrderResult(OrderResponse.from(saved), true);
     }
@@ -169,6 +179,7 @@ public class OrderService {
 
         order.setStatus(OrderStatus.CANCELLED);
         OrderEntity saved = orderRepository.save(order);
+        saveOutboxEvent(saved, "OrderCancelled");
         return OrderResponse.from(saved);
     }
 
@@ -214,6 +225,30 @@ public class OrderService {
     private OrderEntity findOrderOrThrow(UUID orderId) {
         return orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found: " + orderId));
+    }
+
+    private void saveOutboxEvent(OrderEntity order, String eventType) {
+        List<OrderItemResponse> itemPayloads = order.getItems().stream()
+                .map(OrderItemResponse::from)
+                .toList();
+        OrderOutboxPayload payload = new OrderOutboxPayload(
+                order.getId(),
+                order.getBuyerSub(),
+                order.getTotalAmount(),
+                order.getStatus().name(),
+                itemPayloads
+        );
+        String payloadJson = objectMapper.writeValueAsString(payload);
+        outboxEventRepository.save(new OutboxEventEntity("ORDER", order.getId(), eventType, payloadJson));
+    }
+
+    private record OrderOutboxPayload(
+            UUID orderId,
+            String buyerSub,
+            BigDecimal totalAmount,
+            String status,
+            List<OrderItemResponse> items
+    ) {
     }
 
     public record CreateOrderRequest(

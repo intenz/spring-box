@@ -1,0 +1,32 @@
+server:
+  port: 8084
+  shutdown: graceful
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: interaction-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  cassandra:
+    contact-points: ${CASSANDRA_HOST:localhost}
+    port: ${CASSANDRA_PORT:9042}
+    keyspace-name: interaction_ks
+    local-datacenter: datacenter1
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+app:
+  interactions:
+    storage: ${INTERACTIONS_STORAGE:cassandra}
+  kafka:
+    enabled: ${KAFKA_ENABLED:false}
+  security:
+    local-jwt-secret: ${LOCAL_JWT_SECRET:springbox-local-dev-secret-key-min-32-bytes!}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus

@@ -23,12 +23,16 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
 
 app:
   catalog:
     base-url: ${CATALOG_SERVICE_URL:http://localhost:8082}
   cart:
     storage: ${CART_STORAGE:redis}
+  kafka:
+    enabled: ${KAFKA_ENABLED:false}
   security:
     local-jwt-secret: ${LOCAL_JWT_SECRET:springbox-local-dev-secret-key-min-32-bytes!}
 
@@ -36,4 +40,4 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus

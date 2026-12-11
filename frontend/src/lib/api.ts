@@ -500,3 +500,49 @@ export const sellerOrdersApi = {
       body: JSON.stringify({ status }),
     }),
 };
+
+export interface ProductStatsResource {
+  productId: string;
+  viewsCount: number;
+  likesCount: number;
+  averageRating: number;
+  reviewsCount: number;
+  likedByMe: boolean;
+}
+
+export interface ProductReviewResource {
+  id: string;
+  productId: string;
+  authorName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+export const interactionsApi = {
+  getStats: (productId: string) =>
+    apiFetch<ProductStatsResource>(`/interactions/products/${productId}/stats`, {
+      skipAuthRedirect: true,
+    }),
+  recordView: (productId: string) =>
+    apiFetch<void>(`/interactions/products/${productId}/view`, {
+      method: "POST",
+      skipAuthRedirect: true,
+    }),
+  toggleLike: (productId: string) =>
+    apiFetch<{ liked: boolean; likesCount: number }>(
+      `/interactions/products/${productId}/like`,
+      {
+        method: "POST",
+      }
+    ),
+  listReviews: (productId: string) =>
+    apiFetch<ProductReviewResource[]>(`/interactions/products/${productId}/reviews`, {
+      skipAuthRedirect: true,
+    }),
+  addReview: (productId: string, payload: { rating: number; comment: string }) =>
+    apiFetch<ProductReviewResource>(`/interactions/products/${productId}/reviews`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+};

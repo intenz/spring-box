@@ -67,9 +67,13 @@ spring:
               uri: ${ORDER_SERVICE_URL:http://localhost:8083}
               predicates:
                 - Path=/api/v1/seller/orders/**
+            - id: interaction-service
+              uri: ${INTERACTION_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/v1/interactions/**
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus

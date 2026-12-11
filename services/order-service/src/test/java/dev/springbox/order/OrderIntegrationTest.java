@@ -22,6 +22,9 @@ import dev.springbox.order.cart.CartStore;
 import dev.springbox.order.client.CatalogClient;
 import dev.springbox.order.client.CatalogClient.CatalogMedia;
 import dev.springbox.order.client.CatalogClient.CatalogProduct;
+import dev.springbox.order.outbox.OutboxEventEntity;
+import dev.springbox.order.outbox.OutboxEventRepository;
+import dev.springbox.order.outbox.OutboxStatus;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -51,6 +54,9 @@ class OrderIntegrationTest {
 
     @Autowired
     private CartStore cartStore;
+
+    @Autowired
+    private OutboxEventRepository outboxEventRepository;
 
     @MockitoBean
     private CatalogClient catalogClient;
@@ -208,6 +214,18 @@ class OrderIntegrationTest {
 
         assertEquals(orderId, objectMapper.readTree(secondResponse).get("id").asText());
         verify(catalogClient, times(1)).reserveStock(eq("tok-1"), anyList());
+
+        List<OutboxEventEntity> outboxEvents = outboxEventRepository.findByAggregateIdOrderByCreatedAtAsc(UUID.fromString(orderId));
+        assertEquals(1, outboxEvents.size());
+        OutboxEventEntity createdEvent = outboxEvents.getFirst();
+        assertEquals("ORDER", createdEvent.getAggregateType());
+        assertEquals("OrderCreated", createdEvent.getEventType());
+        assertEquals(OutboxStatus.PENDING, createdEvent.getStatus());
+        JsonNode payload = objectMapper.readTree(createdEvent.getPayloadJson());
+        assertEquals(orderId, payload.get("orderId").asText());
+        assertEquals("buyer-idemp", payload.get("buyerSub").asText());
+        assertEquals("PAID", payload.get("status").asText());
+        assertEquals(1, payload.get("items").size());
     }
 
     @Test
@@ -294,6 +312,14 @@ class OrderIntegrationTest {
                         .with(jwt().jwt(j -> j.subject("buyer-cancel").tokenValue("tok-cancel"))
                                 .authorities(new SimpleGrantedAuthority("ROLE_BUYER"))))
                 .andExpect(status().isConflict());
+
+        List<OutboxEventEntity> outboxEvents = outboxEventRepository.findByAggregateIdOrderByCreatedAtAsc(UUID.fromString(orderId));
+        assertEquals(2, outboxEvents.size());
+        assertEquals("OrderCreated", outboxEvents.get(0).getEventType());
+        assertEquals("OrderCancelled", outboxEvents.get(1).getEventType());
+        assertEquals(OutboxStatus.PENDING, outboxEvents.get(1).getStatus());
+        JsonNode cancelPayload = objectMapper.readTree(outboxEvents.get(1).getPayloadJson());
+        assertEquals("CANCELLED", cancelPayload.get("status").asText());
     }
 
     @Test

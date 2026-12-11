@@ -60,7 +60,7 @@ export class ApiError extends Error {
   }
 }
 
-const API_BASE =
+export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api/v1";
 
 function parseErrorMessage(rawText: string, status: number): string {
@@ -416,11 +416,25 @@ export interface CartResource {
 
 export type OrderStatus =
   | "NEW"
+  | "PENDING_PAYMENT"
   | "PAID"
   | "PROCESSING"
   | "SHIPPED"
   | "DELIVERED"
   | "CANCELLED";
+
+export type PaymentStatus = "PENDING" | "SUCCEEDED" | "FAILED" | "REFUNDED";
+
+export interface PaymentResource {
+  id: string;
+  orderId: string;
+  buyerSub: string;
+  amount: number;
+  currency: string;
+  status: PaymentStatus;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export type PaymentMethod = "CASH_ON_DELIVERY" | "ONLINE_TEST";
 
@@ -498,6 +512,28 @@ export const sellerOrdersApi = {
     apiFetch<OrderResource>(`/seller/orders/${id}/status`, {
       method: "PATCH",
       body: JSON.stringify({ status }),
+    }),
+};
+
+export const paymentsApi = {
+  createIntent: (
+    payload: { orderId: string; amount: number; currency: string },
+    idempotencyKey: string
+  ) =>
+    apiFetch<PaymentResource>("/payments/intents", {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify(payload),
+    }),
+  getByOrderId: (orderId: string) =>
+    apiFetch<PaymentResource>(`/payments/order/${orderId}`),
+  confirm: (id: string) =>
+    apiFetch<PaymentResource>(`/payments/${id}/confirm`, {
+      method: "POST",
+    }),
+  fail: (id: string) =>
+    apiFetch<PaymentResource>(`/payments/${id}/fail`, {
+      method: "POST",
     }),
 };
 

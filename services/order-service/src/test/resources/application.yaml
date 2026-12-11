@@ -18,3 +18,5 @@ app:
     storage: memory
   kafka:
     enabled: false
+  temporal:
+    enabled: false

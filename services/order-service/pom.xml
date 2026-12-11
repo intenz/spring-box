@@ -60,6 +60,11 @@
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
         </dependency>
+        <dependency>
+            <groupId>io.temporal</groupId>
+            <artifactId>temporal-sdk</artifactId>
+            <version>1.27.0</version>
+        </dependency>
 
         <dependency>
             <groupId>org.postgresql</groupId>

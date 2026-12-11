@@ -107,6 +107,8 @@ class OrderIntegrationTest {
         cartStore.clearCart("buyer-conflict");
         cartStore.clearCart("buyer-cancel");
         cartStore.clearCart("buyer-seller-flow");
+        cartStore.clearCart("buyer-payment-ok");
+        cartStore.clearCart("buyer-payment-fail");
     }
 
     @Test
@@ -189,7 +191,7 @@ class OrderIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(checkoutBody))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("PAID"))
+                .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"))
                 .andExpect(jsonPath("$.totalAmount").value(7000.00))
                 .andExpect(jsonPath("$.items.length()").value(1))
                 .andReturn()
@@ -224,7 +226,7 @@ class OrderIntegrationTest {
         JsonNode payload = objectMapper.readTree(createdEvent.getPayloadJson());
         assertEquals(orderId, payload.get("orderId").asText());
         assertEquals("buyer-idemp", payload.get("buyerSub").asText());
-        assertEquals("PAID", payload.get("status").asText());
+        assertEquals("PENDING_PAYMENT", payload.get("status").asText());
         assertEquals(1, payload.get("items").size());
     }
 
@@ -390,5 +392,120 @@ class OrderIntegrationTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SHIPPED"));
+    }
+
+    @Test
+    void onlineTestPaymentSucceededTransitionsPendingPaymentToPaid() throws Exception {
+        doNothing().when(catalogClient).reserveStock(any(), anyList());
+
+        mockMvc.perform(put("/api/v1/cart/items/{productId}", product1Id)
+                        .with(jwt().jwt(j -> j.subject("buyer-payment-ok"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_BUYER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"quantity": 1}
+                                """))
+                .andExpect(status().isOk());
+
+        String createResp = mockMvc.perform(post("/api/v1/orders")
+                        .with(jwt().jwt(j -> j.subject("buyer-payment-ok").tokenValue("tok-pay-ok"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_BUYER")))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "shippingAddress": "Kyiv, Peremohy 10",
+                                  "recipientName": "Olena Pchilka",
+                                  "recipientPhone": "+380501234567",
+                                  "paymentMethod": "ONLINE_TEST"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String orderId = objectMapper.readTree(createResp).get("id").asText();
+
+        mockMvc.perform(post("/api/v1/orders/{id}/payment-result", orderId)
+                        .with(jwt().jwt(j -> j.subject("buyer-payment-ok").tokenValue("tok-pay-ok"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_BUYER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"succeeded": true}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PAID"));
+
+        List<OutboxEventEntity> outboxEvents =
+                outboxEventRepository.findByAggregateIdOrderByCreatedAtAsc(UUID.fromString(orderId));
+        assertEquals(2, outboxEvents.size());
+        assertEquals("OrderCreated", outboxEvents.get(0).getEventType());
+        assertEquals("OrderPaid", outboxEvents.get(1).getEventType());
+    }
+
+    @Test
+    void onlineTestPaymentFailedReleasesStockAndCancelsOrder() throws Exception {
+        doNothing().when(catalogClient).reserveStock(any(), anyList());
+        doNothing().when(catalogClient).releaseStock(any(), anyList());
+
+        mockMvc.perform(put("/api/v1/cart/items/{productId}", product2Id)
+                        .with(jwt().jwt(j -> j.subject("buyer-payment-fail"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_BUYER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"quantity": 2}
+                                """))
+                .andExpect(status().isOk());
+
+        String createResp = mockMvc.perform(post("/api/v1/orders")
+                        .with(jwt().jwt(j -> j.subject("buyer-payment-fail").tokenValue("tok-pay-fail"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_BUYER")))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "shippingAddress": "Dnipro, Yavornytskoho 1",
+                                  "recipientName": "Mykola Lysenko",
+                                  "recipientPhone": "+380671234567",
+                                  "paymentMethod": "ONLINE_TEST"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String orderId = objectMapper.readTree(createResp).get("id").asText();
+
+        mockMvc.perform(post("/api/v1/orders/{id}/payment-result", orderId)
+                        .with(jwt().jwt(j -> j.subject("buyer-payment-fail").tokenValue("tok-pay-fail"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_BUYER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"succeeded": false}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        verify(catalogClient, times(1)).releaseStock(eq("tok-pay-fail"), anyList());
+
+        List<OutboxEventEntity> outboxEvents =
+                outboxEventRepository.findByAggregateIdOrderByCreatedAtAsc(UUID.fromString(orderId));
+        assertEquals(2, outboxEvents.size());
+        assertEquals("OrderCreated", outboxEvents.get(0).getEventType());
+        assertEquals("OrderCancelled", outboxEvents.get(1).getEventType());
+    }
+
+    @Test
+    void orderStreamReturnsEventStreamWhenAuthenticated() throws Exception {
+        mockMvc.perform(get("/api/v1/orders/stream")
+                        .with(jwt().jwt(j -> j.subject("buyer-stream"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_BUYER"))))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM));
     }
 }

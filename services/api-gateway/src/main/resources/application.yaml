@@ -71,6 +71,10 @@ spring:
               uri: ${INTERACTION_SERVICE_URL:http://localhost:8084}
               predicates:
                 - Path=/api/v1/interactions/**
+            - id: payment-service
+              uri: ${PAYMENT_SERVICE_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/v1/payments/**
 
 management:
   endpoints:

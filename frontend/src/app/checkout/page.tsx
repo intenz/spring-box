@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { cartApi, ordersApi, PaymentMethod } from "@/lib/api";
+import { cartApi, ordersApi, paymentsApi, PaymentMethod } from "@/lib/api";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -65,9 +65,30 @@ export default function CheckoutPage() {
         },
         idempotencyKey
       ),
-    onSuccess: () => {
+    onSuccess: async (order) => {
       queryClient.invalidateQueries({ queryKey: ["cart"] });
       queryClient.invalidateQueries({ queryKey: ["orders"] });
+
+      if (
+        order.paymentMethod === "ONLINE_TEST" ||
+        order.status === "PENDING_PAYMENT"
+      ) {
+        try {
+          await paymentsApi.createIntent(
+            {
+              orderId: order.id,
+              amount: order.totalAmount,
+              currency: order.currency,
+            },
+            idempotencyKey
+          );
+          router.push(`/payments/${order.id}`);
+        } catch {
+          router.push("/orders");
+        }
+        return;
+      }
+
       router.push("/orders");
     },
   });

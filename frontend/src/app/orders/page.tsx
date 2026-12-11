@@ -1,33 +1,70 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { Package } from "lucide-react";
-import { ordersApi, OrderStatus } from "@/lib/api";
+import { API_BASE, ordersApi, OrderStatus } from "@/lib/api";
 
-const STATUS_BADGE: Record<OrderStatus, { label: string; className: string }> = {
-  NEW: { label: "Нове", className: "bg-blue-50 text-blue-700 border-blue-200" },
-  PAID: { label: "Оплачено", className: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  PROCESSING: { label: "В обробці", className: "bg-amber-50 text-amber-700 border-amber-200" },
-  SHIPPED: { label: "Відправлено", className: "bg-purple-50 text-purple-700 border-purple-200" },
-  DELIVERED: { label: "Доставлено", className: "bg-green-50 text-[#00a046] border-green-200" },
-  CANCELLED: { label: "Скасовано", className: "bg-red-50 text-red-700 border-red-200" },
+const STATUS_META: Record<OrderStatus, { label: string; classes: string }> = {
+  NEW: { label: "Нове", classes: "bg-blue-50 text-blue-700 border-blue-200" },
+  PENDING_PAYMENT: {
+    label: "Очікує оплати",
+    classes: "bg-amber-100 text-amber-800 border-amber-200",
+  },
+  PAID: { label: "Оплачено", classes: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  PROCESSING: { label: "В обробці", classes: "bg-amber-50 text-amber-700 border-amber-200" },
+  SHIPPED: { label: "Відправлено", classes: "bg-purple-50 text-purple-700 border-purple-200" },
+  DELIVERED: { label: "Доставлено", classes: "bg-green-50 text-[#00a046] border-green-200" },
+  CANCELLED: { label: "Скасовано", classes: "bg-red-50 text-red-700 border-red-200" },
 };
 
-const CANCELLABLE_STATUSES = new Set<OrderStatus>(["NEW", "PAID", "PROCESSING"]);
+const CANCELLABLE_STATUSES = new Set<OrderStatus>([
+  "NEW",
+  "PENDING_PAYMENT",
+  "PAID",
+  "PROCESSING",
+]);
 
 export default function OrdersPage() {
   const queryClient = useQueryClient();
+  const [isLive, setIsLive] = useState(false);
 
   const ordersQuery = useQuery({
-    queryKey: ["orders"],
+    queryKey: ["orders", "my"],
     queryFn: ordersApi.listMy,
   });
+
+  useEffect(() => {
+    const eventSource = new EventSource(`${API_BASE}/orders/stream`, {
+      withCredentials: true,
+    });
+
+    eventSource.onopen = () => {
+      setIsLive(true);
+    };
+
+    const handleOrderUpdated = () => {
+      queryClient.invalidateQueries({ queryKey: ["orders", "my"] });
+    };
+
+    eventSource.addEventListener("order-updated", handleOrderUpdated);
+
+    eventSource.onerror = () => {
+      setIsLive(false);
+    };
+
+    return () => {
+      eventSource.removeEventListener("order-updated", handleOrderUpdated);
+      eventSource.close();
+      setIsLive(false);
+    };
+  }, [queryClient]);
 
   const cancelMutation = useMutation({
     mutationFn: (id: string) => ordersApi.cancel(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["orders"] });
+      queryClient.invalidateQueries({ queryKey: ["orders", "my"] });
     },
   });
 
@@ -52,7 +89,15 @@ export default function OrdersPage() {
       </header>
 
       <main className="max-w-5xl mx-auto p-4 md:p-6 space-y-6">
-        <h1 className="text-2xl font-bold text-gray-900">Мої замовлення</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold text-gray-900">Мої замовлення</h1>
+          {isLive && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              Live
+            </span>
+          )}
+        </div>
 
         {ordersQuery.isLoading && (
           <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-500 text-sm">
@@ -87,9 +132,9 @@ export default function OrdersPage() {
 
         <div className="space-y-4">
           {orders.map((order) => {
-            const badge = STATUS_BADGE[order.status] ?? {
+            const badge = STATUS_META[order.status] ?? {
               label: order.status,
-              className: "bg-gray-100 text-gray-700 border-gray-200",
+              classes: "bg-gray-100 text-gray-700 border-gray-200",
             };
             const canCancel = CANCELLABLE_STATUSES.has(order.status);
 
@@ -105,7 +150,7 @@ export default function OrdersPage() {
                         Замовлення #{order.orderNumber ?? order.id.slice(0, 8)}
                       </span>
                       <span
-                        className={`text-xs px-2.5 py-0.5 rounded-full border font-medium ${badge.className}`}
+                        className={`text-xs px-2.5 py-0.5 rounded-full border font-medium ${badge.classes}`}
                       >
                         {badge.label}
                       </span>
@@ -123,6 +168,14 @@ export default function OrdersPage() {
                       {order.totalAmount.toLocaleString("uk-UA")}{" "}
                       {order.currency === "UAH" ? "₴" : order.currency}
                     </span>
+                    {order.status === "PENDING_PAYMENT" && (
+                      <Link
+                        href={`/payments/${order.id}`}
+                        className="px-3 py-1.5 rounded-lg bg-[#00a046] hover:bg-[#008a3c] text-white text-xs font-medium"
+                      >
+                        Оплатити
+                      </Link>
+                    )}
                     {canCancel && (
                       <button
                         type="button"

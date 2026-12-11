@@ -6,6 +6,7 @@ import dev.springbox.order.client.CatalogClient.CatalogProduct;
 import dev.springbox.order.client.CatalogClient.StockItem;
 import dev.springbox.order.outbox.OutboxEventEntity;
 import dev.springbox.order.outbox.OutboxEventRepository;
+import dev.springbox.order.saga.TemporalConfig.OrderSagaStarter;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,19 +42,25 @@ public class OrderService {
     private final CatalogClient catalogClient;
     private final OutboxEventRepository outboxEventRepository;
     private final ObjectMapper objectMapper;
+    private final OrderEventStreamService orderEventStreamService;
+    private final OrderSagaStarter orderSagaStarter;
 
     public OrderService(
             OrderRepository orderRepository,
             CartService cartService,
             CatalogClient catalogClient,
             OutboxEventRepository outboxEventRepository,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            OrderEventStreamService orderEventStreamService,
+            ObjectProvider<OrderSagaStarter> orderSagaStarterProvider
     ) {
         this.orderRepository = orderRepository;
         this.cartService = cartService;
         this.catalogClient = catalogClient;
         this.outboxEventRepository = outboxEventRepository;
         this.objectMapper = objectMapper;
+        this.orderEventStreamService = orderEventStreamService;
+        this.orderSagaStarter = orderSagaStarterProvider.getIfAvailable();
     }
 
     @Transactional
@@ -104,7 +112,7 @@ public class OrderService {
         catalogClient.reserveStock(bearerToken, stockItems);
 
         OrderStatus initialStatus = request.paymentMethod() == PaymentMethod.ONLINE_TEST
-                ? OrderStatus.PAID
+                ? OrderStatus.PENDING_PAYMENT
                 : OrderStatus.NEW;
 
         OrderEntity order = new OrderEntity(
@@ -135,7 +143,12 @@ public class OrderService {
 
         saveOutboxEvent(saved, "OrderCreated");
         cartService.clearCart(buyerSub);
-        return new CreateOrderResult(OrderResponse.from(saved), true);
+        OrderResponse response = OrderResponse.from(saved);
+        orderEventStreamService.publishOrderUpdate(response);
+        if (initialStatus == OrderStatus.PENDING_PAYMENT && orderSagaStarter != null) {
+            orderSagaStarter.startCheckoutSaga(saved.getId());
+        }
+        return new CreateOrderResult(response, true);
     }
 
     @Transactional(readOnly = true)
@@ -170,17 +183,51 @@ public class OrderService {
             );
         }
 
-        List<StockItem> stockItems = order.getItems().stream()
-                .map(item -> new StockItem(item.getProductId(), item.getQuantity()))
-                .toList();
-        if (!stockItems.isEmpty()) {
-            catalogClient.releaseStock(bearerToken, stockItems);
-        }
+        releaseOrderStock(order, bearerToken);
 
         order.setStatus(OrderStatus.CANCELLED);
         OrderEntity saved = orderRepository.save(order);
         saveOutboxEvent(saved, "OrderCancelled");
-        return OrderResponse.from(saved);
+        OrderResponse response = OrderResponse.from(saved);
+        orderEventStreamService.publishOrderUpdate(response);
+        return response;
+    }
+
+    @Transactional
+    public OrderResponse handlePaymentResult(
+            UUID orderId,
+            boolean succeeded,
+            String callerSub,
+            boolean isAdmin,
+            String bearerToken
+    ) {
+        OrderEntity order = findOrderOrThrow(orderId);
+        if (!isAdmin && !order.getBuyerSub().equals(callerSub)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only the order owner or admin can update payment result"
+            );
+        }
+        if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
+            return OrderResponse.from(order);
+        }
+
+        if (succeeded) {
+            order.setStatus(OrderStatus.PAID);
+            OrderEntity saved = orderRepository.save(order);
+            saveOutboxEvent(saved, "OrderPaid");
+            OrderResponse response = OrderResponse.from(saved);
+            orderEventStreamService.publishOrderUpdate(response);
+            return response;
+        }
+
+        releaseOrderStock(order, bearerToken);
+        order.setStatus(OrderStatus.CANCELLED);
+        OrderEntity saved = orderRepository.save(order);
+        saveOutboxEvent(saved, "OrderCancelled");
+        OrderResponse response = OrderResponse.from(saved);
+        orderEventStreamService.publishOrderUpdate(response);
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -219,7 +266,18 @@ public class OrderService {
 
         order.setStatus(targetStatus);
         OrderEntity saved = orderRepository.save(order);
-        return OrderResponse.from(saved);
+        OrderResponse response = OrderResponse.from(saved);
+        orderEventStreamService.publishOrderUpdate(response);
+        return response;
+    }
+
+    private void releaseOrderStock(OrderEntity order, String bearerToken) {
+        List<StockItem> stockItems = order.getItems().stream()
+                .map(item -> new StockItem(item.getProductId(), item.getQuantity()))
+                .toList();
+        if (!stockItems.isEmpty()) {
+            catalogClient.releaseStock(bearerToken, stockItems);
+        }
     }
 
     private OrderEntity findOrderOrThrow(UUID orderId) {

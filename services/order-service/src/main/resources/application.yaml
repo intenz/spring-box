@@ -33,6 +33,10 @@ app:
     storage: ${CART_STORAGE:redis}
   kafka:
     enabled: ${KAFKA_ENABLED:false}
+  temporal:
+    enabled: ${TEMPORAL_ENABLED:false}
+    target: ${TEMPORAL_ADDRESS:localhost:7233}
+    task-queue: ${TEMPORAL_TASK_QUEUE:order-checkout-queue}
   security:
     local-jwt-secret: ${LOCAL_JWT_SECRET:springbox-local-dev-secret-key-min-32-bytes!}
 

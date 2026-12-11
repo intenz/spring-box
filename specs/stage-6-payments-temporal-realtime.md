@@ -1,6 +1,6 @@
 # Специфікація Етапу 6: Внутрішні платежі, Multi-Step Saga (Temporal) та Real-Time Updates
 
-**Статус:** Pending Release  
+**Статус:** Released  
 **Архітектура:** Мікросервісна (`services/api-gateway` + `services/payment-service` + `services/order-service` + `services/catalog-service` + `frontend`)  
 **Інфраструктура (`compose.yaml`):** PostgreSQL `payment_db` (`:5432`) + Temporal Server (`:7233`, UI `:8088`) + Apache Kafka (`:9092`)
 
@@ -69,3 +69,10 @@
 1. **Happy Path Saga:** створення замовлення → оплата на внутрішньому екрані → статус автоматично стає `PAID`, а на `/orders` оновлюється в реальному часі без перезавантаження.
 2. **Compensation Saga:** при відхиленні або таймауті оплати Temporal автоматично скасовує замовлення і повертає `stockQuantity` у `catalog-service`.
 3. **E2E в браузері:** повний цикл від оформлення до внутрішньої оплати та real-time оновлення статусу.
+
+---
+
+## 7. Фактичний час реалізації
+- **Перший коміт Етапу 6 (`c53e62f`):** `2026-12-11 15:15:06 +0200` (специфікація)
+- **Останній кодовий коміт (`36be9fd`):** `2026-12-11 15:23:31 +0200`
+- **Загальний інтервал (від першого до останнього коміту):** **8 хв 25 сек** (плюс повне E2E-тестування в браузері Happy Path, Compensation Path і Live SSE).

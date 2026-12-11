@@ -47,7 +47,7 @@
 - **Паттерни та технології:** **Scaling Writes & Event-Driven Architecture** — **Apache Kafka** (`spring-kafka`, Transactional Outbox, Dead-Letter Queue), **Apache Cassandra** (високонавантажені події активності), **Prometheus + Loki + Grafana** (метрики, централізовані логи, дашборди й алерти).
 
 ## Етап 6: Внутрішні платежі, Multi-Step Processes (Temporal) та Real-Time Updates (SSE / WebSockets)
-- **Статус:** Pending Release (`specs/stage-6-payments-temporal-realtime.md`)
+- **Статус:** Released (`specs/stage-6-payments-temporal-realtime.md`)
 - **Сервіси:** `payment-service` (`payment_db`) + `order-service` + `api-gateway` + `frontend`
 - **Функціонал:** Внутрішня система заявок на оплату (без зовнішнього Stripe API), оркестрація Saga-процесу (резерв → очікування оплати → підтвердження/компенсація), миттєві оновлення статусів замовлень у реальному часі.
 - **Паттерни та технології:** **Multi-Step Processes** (**Temporal** Saga), **Real-Time Updates** (SSE / WebSockets поверх Kafka).

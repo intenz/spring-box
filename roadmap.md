@@ -41,16 +41,16 @@
 - **Паттерни та технології:** **Dealing with Contention** (атомарне SQL-оновлення `stock_quantity >= qty` у `catalog-service` → `409 Conflict` при нестачі), **Idempotency-Key**, Database-per-Service (`order_db` + Flyway).
 
 ## Етап 5: Event-Driven Architecture, Interaction Service та Observability (Kafka + Cassandra + Grafana)
-- **Статус:** Planned *(наступний етап)*
+- **Статус:** Released (`specs/stage-5-kafka-interaction-observability.md`)
 - **Сервіси:** `interaction-service` + події з `order-service` / `catalog-service`
 - **Функціонал:** Лайки, лічильники переглядів, коментарі та відгуки покупців; асинхронні події замовлень (`OrderCreated`, `OrderCancelled`); збір метрик, логів та аналітики в реальному часі.
 - **Паттерни та технології:** **Scaling Writes & Event-Driven Architecture** — **Apache Kafka** (`spring-kafka`, Transactional Outbox, Dead-Letter Queue), **Apache Cassandra** (високонавантажені події активності), **Prometheus + Loki + Grafana** (метрики, централізовані логи, дашборди й алерти).
 
-## Етап 6: Платежі, Multi-Step Processes (Temporal) та Real-Time Updates (Flink + WebSockets)
-- **Статус:** Planned
-- **Сервіси:** `payment-service` + `order-service` + `notification-service` / `analytics-service`
-- **Функціонал:** Інтеграція реальної платіжної системи (Stripe / LiqPay), оркестрація Saga-процесу (резерв → оплата → підтвердження/компенсація), миттєві оновлення статусів замовлень у реальному часі.
-- **Паттерни та технології:** **Multi-Step Processes** (**Temporal** Saga), **Real-Time Updates** (WebSockets / SSE), **Apache Flink** (потокова агрегація подій з Kafka).
+## Етап 6: Внутрішні платежі, Multi-Step Processes (Temporal) та Real-Time Updates (SSE / WebSockets)
+- **Статус:** Pending Release (`specs/stage-6-payments-temporal-realtime.md`)
+- **Сервіси:** `payment-service` (`payment_db`) + `order-service` + `api-gateway` + `frontend`
+- **Функціонал:** Внутрішня система заявок на оплату (без зовнішнього Stripe API), оркестрація Saga-процесу (резерв → очікування оплати → підтвердження/компенсація), миттєві оновлення статусів замовлень у реальному часі.
+- **Паттерни та технології:** **Multi-Step Processes** (**Temporal** Saga), **Real-Time Updates** (SSE / WebSockets поверх Kafka).
 
 ## Етап 7: Продакшн-деплой на AWS
 - **Статус:** Planned

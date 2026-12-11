@@ -1,6 +1,6 @@
 # Специфікація Етапу 5: Event-Driven Architecture (Kafka), Interaction Service (Cassandra) та Observability (Grafana)
 
-**Статус:** Pending Release  
+**Статус:** Released  
 **Архітектура:** Мікросервісна (`services/api-gateway` + `services/interaction-service` + `services/order-service` + `services/catalog-service` + `frontend`)  
 **Інфраструктура (`compose.yaml`):** Apache Kafka (KRaft `:9092`) + Apache Cassandra (`:9042`) + Prometheus (`:9090`) + Loki (`:3100`) + Grafana (`:3001`)
 
@@ -81,3 +81,9 @@
 2. **Cassandra Scaling Writes:** `POST .../view` і `POST .../like` оновлюють лічильники в Cassandra, а `GET .../stats` і `GET .../reviews` повертають актуальні дані.
 3. **Observability:** Prometheus збирає метрики з усіх сервісів (`UP`), у Grafana на `:3001` відображаються графіки запитів і логи з Loki.
 4. **E2E в браузері:** перегляд товару збільшує лічильник, лайк перемикається, а новий відгук одразу з'являється на `/products/[id]`.
+
+---
+
+## 7. Фактичний час реалізації
+- **Перший коміт Етапу 5 (`4f93d71`):** `2026-12-10 11:33:51 +0200` (специфікація)
+- **Кодові коміти (`d22227c` → `6e6818c`):** `2026-12-11 14:45:22` → `2026-12-11 15:06:17 +0200` (**20 хв 55 сек** активної реалізації коду + сидер на 1050 товарів і велике E2E-тестування).

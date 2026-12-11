@@ -38,7 +38,7 @@ public class SecurityConfig {
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/v1/catalog/**").permitAll()
-                        .pathMatchers("/api/v1/auth/**", "/api/v1/health", "/actuator/health").permitAll()
+                        .pathMatchers("/api/v1/auth/**", "/api/v1/health", "/actuator/health", "/actuator/prometheus").permitAll()
                         .anyExchange().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2

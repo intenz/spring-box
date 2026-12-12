@@ -1,6 +1,7 @@
 package dev.springbox.order.order;
 
-import dev.springbox.order.order.OrderService.OrderResponse;
+import dev.springbox.order.dto.OrderDtos.OrderResponse;
+import dev.springbox.order.dto.OrderDtos.UpdateOrderStatusRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
@@ -48,8 +49,5 @@ public class SellerOrderController {
     private boolean isAdmin(Authentication authentication) {
         return authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-    }
-
-    public record UpdateOrderStatusRequest(@NotNull OrderStatus status) {
     }
 }

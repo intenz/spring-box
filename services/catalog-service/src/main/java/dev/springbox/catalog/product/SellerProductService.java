@@ -1,10 +1,10 @@
 package dev.springbox.catalog.product;
 
-import dev.springbox.catalog.dto.CatalogDtos.ProductMediaResource;
-import dev.springbox.catalog.dto.CatalogDtos.ProductResource;
-import dev.springbox.catalog.dto.CatalogRequests.AttachMediaRequest;
-import dev.springbox.catalog.dto.CatalogRequests.CreateProductRequest;
-import dev.springbox.catalog.dto.CatalogRequests.UpdateProductRequest;
+import dev.springbox.catalog.dto.MediaDtos.ProductMediaResource;
+import dev.springbox.catalog.dto.ProductDtos.ProductResource;
+import dev.springbox.catalog.dto.MediaDtos.AttachMediaRequest;
+import dev.springbox.catalog.dto.ProductDtos.CreateProductRequest;
+import dev.springbox.catalog.dto.ProductDtos.UpdateProductRequest;
 import dev.springbox.catalog.segment.CategoryRepository;
 import java.util.List;
 import java.util.UUID;

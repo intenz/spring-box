@@ -1,13 +1,13 @@
 package dev.springbox.catalog.seller;
 
-import dev.springbox.catalog.dto.CatalogDtos.AdminCategoryResource;
-import dev.springbox.catalog.dto.CatalogDtos.ProductMediaResource;
-import dev.springbox.catalog.dto.CatalogDtos.ProductResource;
-import dev.springbox.catalog.dto.CatalogRequests.AttachMediaRequest;
-import dev.springbox.catalog.dto.CatalogRequests.CreateProductRequest;
-import dev.springbox.catalog.dto.CatalogRequests.PresignMediaRequest;
-import dev.springbox.catalog.dto.CatalogRequests.SuggestCategoryRequest;
-import dev.springbox.catalog.dto.CatalogRequests.UpdateProductRequest;
+import dev.springbox.catalog.dto.CategoryDtos.AdminCategoryResource;
+import dev.springbox.catalog.dto.MediaDtos.ProductMediaResource;
+import dev.springbox.catalog.dto.ProductDtos.ProductResource;
+import dev.springbox.catalog.dto.MediaDtos.AttachMediaRequest;
+import dev.springbox.catalog.dto.ProductDtos.CreateProductRequest;
+import dev.springbox.catalog.dto.MediaDtos.PresignMediaRequest;
+import dev.springbox.catalog.dto.CategoryDtos.SuggestCategoryRequest;
+import dev.springbox.catalog.dto.ProductDtos.UpdateProductRequest;
 import dev.springbox.catalog.media.MediaStorageService;
 import dev.springbox.catalog.media.MediaStorageService.PresignResult;
 import dev.springbox.catalog.product.SellerProductService;

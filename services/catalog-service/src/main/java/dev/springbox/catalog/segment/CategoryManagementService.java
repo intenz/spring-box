@@ -1,12 +1,12 @@
 package dev.springbox.catalog.segment;
 
-import dev.springbox.catalog.dto.CatalogDtos.AdminCategoryResource;
-import dev.springbox.catalog.dto.CatalogDtos.CategoryResource;
-import dev.springbox.catalog.dto.CatalogDtos.SegmentResource;
-import dev.springbox.catalog.dto.CatalogRequests.CreateCategoryRequest;
-import dev.springbox.catalog.dto.CatalogRequests.CreateSegmentRequest;
-import dev.springbox.catalog.dto.CatalogRequests.SuggestCategoryRequest;
-import dev.springbox.catalog.dto.CatalogRequests.UpdateCategoryRequest;
+import dev.springbox.catalog.dto.CategoryDtos.AdminCategoryResource;
+import dev.springbox.catalog.dto.CategoryDtos.CategoryResource;
+import dev.springbox.catalog.dto.CategoryDtos.SegmentResource;
+import dev.springbox.catalog.dto.CategoryDtos.CreateCategoryRequest;
+import dev.springbox.catalog.dto.CategoryDtos.CreateSegmentRequest;
+import dev.springbox.catalog.dto.CategoryDtos.SuggestCategoryRequest;
+import dev.springbox.catalog.dto.CategoryDtos.UpdateCategoryRequest;
 import dev.springbox.catalog.product.ProductRepository;
 import dev.springbox.catalog.product.SlugUtils;
 import java.util.Comparator;

@@ -1,6 +1,7 @@
 package dev.springbox.catalog.catalog;
 
-import dev.springbox.catalog.dto.CatalogRequests.StockAdjustmentItem;
+import dev.springbox.catalog.config.ApiException;
+import dev.springbox.catalog.dto.StockDtos.StockAdjustmentItem;
 import dev.springbox.catalog.product.ProductRepository;
 import dev.springbox.catalog.product.ProductStatus;
 import java.util.List;
@@ -9,7 +10,6 @@ import org.springframework.cache.annotation.Caching;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class StockService {
@@ -33,8 +33,9 @@ public class StockService {
                     ProductStatus.ACTIVE
             );
             if (updated == 0) {
-                throw new ResponseStatusException(
+                throw new ApiException(
                         HttpStatus.CONFLICT,
+                        "INSUFFICIENT_STOCK",
                         "Insufficient stock or inactive product: " + item.productId()
                 );
             }

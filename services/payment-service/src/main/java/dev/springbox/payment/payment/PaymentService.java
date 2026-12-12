@@ -1,9 +1,10 @@
 package dev.springbox.payment.payment;
 
 import dev.springbox.payment.client.OrderCallbackClient;
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import dev.springbox.payment.config.ApiException;
+import dev.springbox.payment.dto.PaymentDtos.CreatePaymentIntentRequest;
+import dev.springbox.payment.dto.PaymentDtos.CreatePaymentIntentResult;
+import dev.springbox.payment.dto.PaymentDtos.PaymentResource;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
@@ -70,7 +71,7 @@ public class PaymentService {
             if (existing.getBuyerSub().equals(buyerSub)) {
                 return new CreatePaymentIntentResult(toResource(existing), false);
             }
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment intent already exists for order");
+            throw new ApiException(HttpStatus.CONFLICT, "PAYMENT_ALREADY_EXISTS", "Payment intent already exists for order");
         }
 
         PaymentEntity entity = new PaymentEntity();
@@ -88,7 +89,7 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public PaymentResource getByOrderId(UUID orderId, String callerSub, boolean isAdmin) {
         PaymentEntity payment = paymentRepository.findByOrderId(orderId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment not found for order"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PAYMENT_NOT_FOUND", "Payment not found for order"));
         verifyAccess(payment, callerSub, isAdmin);
         return toResource(payment);
     }
@@ -100,8 +101,9 @@ public class PaymentService {
             return toResource(payment);
         }
         if (payment.getStatus() != PaymentStatus.PENDING) {
-            throw new ResponseStatusException(
+            throw new ApiException(
                     HttpStatus.CONFLICT,
+                    "PAYMENT_INVALID_STATE",
                     "Payment cannot be confirmed from status " + payment.getStatus()
             );
         }
@@ -121,8 +123,9 @@ public class PaymentService {
             return toResource(payment);
         }
         if (payment.getStatus() != PaymentStatus.PENDING) {
-            throw new ResponseStatusException(
+            throw new ApiException(
                     HttpStatus.CONFLICT,
+                    "PAYMENT_INVALID_STATE",
                     "Payment cannot be failed from status " + payment.getStatus()
             );
         }
@@ -137,14 +140,14 @@ public class PaymentService {
 
     private PaymentEntity findAndVerifyAccess(UUID paymentId, String callerSub, boolean isAdmin) {
         PaymentEntity payment = paymentRepository.findById(paymentId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment not found"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PAYMENT_NOT_FOUND", "Payment not found"));
         verifyAccess(payment, callerSub, isAdmin);
         return payment;
     }
 
     private void verifyAccess(PaymentEntity payment, String callerSub, boolean isAdmin) {
         if (!isAdmin && !payment.getBuyerSub().equals(callerSub)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to payment");
+            throw new ApiException(HttpStatus.FORBIDDEN, "PAYMENT_ACCESS_DENIED", "Access denied to payment");
         }
     }
 
@@ -189,28 +192,5 @@ public class PaymentService {
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()
         );
-    }
-
-    public record CreatePaymentIntentRequest(
-            @NotNull UUID orderId,
-            @NotNull @DecimalMin("0.01") BigDecimal amount,
-            @NotBlank String currency
-    ) {
-    }
-
-    public record PaymentResource(
-            UUID id,
-            UUID orderId,
-            String buyerSub,
-            BigDecimal amount,
-            String currency,
-            PaymentStatus status,
-            String idempotencyKey,
-            Instant createdAt,
-            Instant updatedAt
-    ) {
-    }
-
-    public record CreatePaymentIntentResult(PaymentResource payment, boolean created) {
     }
 }

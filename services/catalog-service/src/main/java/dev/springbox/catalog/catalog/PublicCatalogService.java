@@ -1,9 +1,10 @@
 package dev.springbox.catalog.catalog;
 
-import dev.springbox.catalog.dto.CatalogDtos.CategoryResource;
-import dev.springbox.catalog.dto.CatalogDtos.CursorPageResponse;
-import dev.springbox.catalog.dto.CatalogDtos.ProductResource;
-import dev.springbox.catalog.dto.CatalogDtos.SegmentResource;
+import dev.springbox.catalog.dto.CategoryDtos.CategoryResource;
+import dev.springbox.catalog.dto.ProductDtos.CursorPageResponse;
+import dev.springbox.catalog.dto.ProductDtos.ProductResource;
+import dev.springbox.catalog.dto.ProductDtos.ProductSearchFilter;
+import dev.springbox.catalog.dto.CategoryDtos.SegmentResource;
 import dev.springbox.catalog.product.ProductEntity;
 import dev.springbox.catalog.product.ProductMapper;
 import dev.springbox.catalog.product.ProductMediaEntity;
@@ -75,20 +76,8 @@ public class PublicCatalogService {
     }
 
     @Transactional(readOnly = true)
-    public CursorPageResponse<ProductResource> searchPublicProducts(
-            String query,
-            UUID categoryId,
-            UUID segmentId,
-            BigDecimal minPrice,
-            BigDecimal maxPrice,
-            Boolean inStock,
-            String sort,
-            String cursor,
-            int limit
-    ) {
-        ProductSlice slice = productRepository.searchPublicProducts(
-                query, categoryId, segmentId, minPrice, maxPrice, inStock, sort, cursor, limit
-        );
+    public CursorPageResponse<ProductResource> searchPublicProducts(ProductSearchFilter filter) {
+        ProductSlice slice = productRepository.searchPublicProducts(filter);
         return new CursorPageResponse<>(productMapper.toProductResourceList(slice.items()), slice.nextCursor(), slice.hasNext());
     }
 

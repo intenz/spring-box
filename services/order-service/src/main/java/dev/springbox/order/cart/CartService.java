@@ -2,6 +2,8 @@ package dev.springbox.order.cart;
 
 import dev.springbox.order.client.CatalogClient;
 import dev.springbox.order.client.CatalogClient.CatalogProduct;
+import dev.springbox.order.dto.CartDtos.CartItemResponse;
+import dev.springbox.order.dto.CartDtos.CartResponse;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -78,26 +80,5 @@ public class CartService {
 
     public Map<UUID, Integer> getRawCart(String buyerSub) {
         return cartStore.getCart(buyerSub);
-    }
-
-    public record CartItemResponse(
-            UUID productId,
-            String title,
-            BigDecimal price,
-            String currency,
-            int quantity,
-            BigDecimal lineTotal,
-            int stockQuantity,
-            String imageUrl,
-            String sellerSub
-    ) {
-    }
-
-    public record CartResponse(
-            List<CartItemResponse> items,
-            BigDecimal totalAmount,
-            int totalItems,
-            String currency
-    ) {
     }
 }

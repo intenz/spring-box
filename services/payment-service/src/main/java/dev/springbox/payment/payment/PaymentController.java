@@ -1,8 +1,8 @@
 package dev.springbox.payment.payment;
 
-import dev.springbox.payment.payment.PaymentService.CreatePaymentIntentRequest;
-import dev.springbox.payment.payment.PaymentService.CreatePaymentIntentResult;
-import dev.springbox.payment.payment.PaymentService.PaymentResource;
+import dev.springbox.payment.dto.PaymentDtos.CreatePaymentIntentRequest;
+import dev.springbox.payment.dto.PaymentDtos.CreatePaymentIntentResult;
+import dev.springbox.payment.dto.PaymentDtos.PaymentResource;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;

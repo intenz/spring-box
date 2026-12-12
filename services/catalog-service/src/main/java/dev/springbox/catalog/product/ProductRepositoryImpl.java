@@ -1,5 +1,6 @@
 package dev.springbox.catalog.product;
 
+import dev.springbox.catalog.dto.ProductDtos.ProductSearchFilter;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
@@ -34,28 +35,18 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
     }
 
     @Override
-    public ProductSlice searchPublicProducts(
-            String query,
-            UUID categoryId,
-            UUID segmentId,
-            BigDecimal minPrice,
-            BigDecimal maxPrice,
-            Boolean inStock,
-            String sort,
-            String cursor,
-            int limit
-    ) {
-        int effectiveLimit = Math.clamp(limit, 1, 50);
-        String normalizedQuery = (query == null || query.isBlank()) ? null : query.trim();
-        String effectiveSort = normalizeSort(sort, normalizedQuery != null);
+    public ProductSlice searchPublicProducts(ProductSearchFilter filter) {
+        int effectiveLimit = Math.clamp(filter.effectiveLimit(), 1, 50);
+        String normalizedQuery = (filter.q() == null || filter.q().isBlank()) ? null : filter.q().trim();
+        String effectiveSort = normalizeSort(filter.sort(), normalizedQuery != null);
 
         List<ProductEntity> fetched = isPostgreSql()
-                ? executePostgresQuery(normalizedQuery, categoryId, segmentId, minPrice, maxPrice, inStock, effectiveSort, cursor, effectiveLimit)
-                : executeJpqlFallbackQuery(normalizedQuery, categoryId, segmentId, minPrice, maxPrice, inStock, effectiveSort, cursor, effectiveLimit);
+                ? executePostgresQuery(normalizedQuery, filter.categoryId(), filter.segmentId(), filter.minPrice(), filter.maxPrice(), filter.inStock(), effectiveSort, filter.cursor(), effectiveLimit)
+                : executeJpqlFallbackQuery(normalizedQuery, filter.categoryId(), filter.segmentId(), filter.minPrice(), filter.maxPrice(), filter.inStock(), effectiveSort, filter.cursor(), effectiveLimit);
 
         boolean hasNext = fetched.size() > effectiveLimit;
         List<ProductEntity> items = hasNext ? fetched.subList(0, effectiveLimit) : fetched;
-        String nextCursor = hasNext ? encodeNextCursor(effectiveSort, cursor, items) : null;
+        String nextCursor = hasNext ? encodeNextCursor(effectiveSort, filter.cursor(), items) : null;
         return new ProductSlice(items, nextCursor, hasNext);
     }
 

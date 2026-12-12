@@ -53,7 +53,9 @@ export interface ApiResult<T> {
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
-    message: string
+    message: string,
+    public readonly errorCode?: string,
+    public readonly fieldErrors?: Record<string, string>
   ) {
     super(message);
     this.name = "ApiError";
@@ -63,13 +65,43 @@ export class ApiError extends Error {
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api/v1";
 
-function parseErrorMessage(rawText: string, status: number): string {
-  if (!rawText) return `HTTP ${status}`;
+const ERROR_CODE_MESSAGES: Record<string, string> = {
+  INSUFFICIENT_STOCK: "Недостатньо товару на складі або товар знято з продажу.",
+  CART_EMPTY: "Кошик порожній. Додайте товари перед оформленням замовлення.",
+  ORDER_CANNOT_CANCEL: "Замовлення в поточному статусі вже не можна скасувати.",
+  ORDER_ALREADY_CANCELLED: "Скасоване замовлення не можна змінювати.",
+  ORDER_ACCESS_DENIED: "У вас немає доступу до цього замовлення.",
+  PAYMENT_ALREADY_EXISTS: "Платіж для цього замовлення вже створено.",
+  PAYMENT_INVALID_STATE: "Операція недоступна для поточного статусу оплати.",
+  PAYMENT_ACCESS_DENIED: "У вас немає доступу до цього платежу.",
+  INTERNAL_ERROR: "Внутрішня помилка сервера. Спробуйте пізніше.",
+};
+
+interface ParsedApiError {
+  message: string;
+  errorCode?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+function parseErrorResponse(rawText: string, status: number): ParsedApiError {
+  if (!rawText) return { message: `HTTP ${status}` };
   try {
-    const parsed = JSON.parse(rawText) as { detail?: string; message?: string; error?: string };
-    return parsed.detail || parsed.message || parsed.error || rawText;
+    const parsed = JSON.parse(rawText) as {
+      detail?: string;
+      message?: string;
+      error?: string;
+      errorCode?: string;
+      fieldErrors?: Record<string, string>;
+    };
+    const localized = parsed.errorCode ? ERROR_CODE_MESSAGES[parsed.errorCode] : undefined;
+    const message = localized || parsed.detail || parsed.message || parsed.error || rawText;
+    return {
+      message,
+      errorCode: parsed.errorCode,
+      fieldErrors: parsed.fieldErrors,
+    };
   } catch {
-    return rawText;
+    return { message: rawText };
   }
 }
 
@@ -137,7 +169,8 @@ export async function apiFetch<T>(
 
   if (!res.ok) {
     const text = await res.text();
-    throw new ApiError(res.status, parseErrorMessage(text, res.status));
+    const parsed = parseErrorResponse(text, res.status);
+    throw new ApiError(res.status, parsed.message, parsed.errorCode, parsed.fieldErrors);
   }
   if (res.status === 204) {
     return undefined as T;

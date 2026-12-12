@@ -1,6 +1,6 @@
 package dev.springbox.catalog.product;
 
-import dev.springbox.catalog.dto.CatalogDtos.ProductResource;
+import dev.springbox.catalog.dto.ProductDtos.ProductResource;
 import dev.springbox.catalog.media.MediaStorageService;
 import java.util.Collections;
 import java.util.List;

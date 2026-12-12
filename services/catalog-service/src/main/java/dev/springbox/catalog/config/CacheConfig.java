@@ -1,7 +1,7 @@
 package dev.springbox.catalog.config;
 
-import dev.springbox.catalog.dto.CatalogDtos.ProductResource;
-import dev.springbox.catalog.dto.CatalogDtos.SegmentResource;
+import dev.springbox.catalog.dto.ProductDtos.ProductResource;
+import dev.springbox.catalog.dto.CategoryDtos.SegmentResource;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;

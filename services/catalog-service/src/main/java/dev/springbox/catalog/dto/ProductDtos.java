@@ -1,66 +1,50 @@
 package dev.springbox.catalog.dto;
 
-import dev.springbox.catalog.product.MediaType;
+import dev.springbox.catalog.dto.MediaDtos.ProductMediaResource;
 import dev.springbox.catalog.product.ProductEntity;
 import dev.springbox.catalog.product.ProductMediaEntity;
 import dev.springbox.catalog.product.ProductStatus;
-import dev.springbox.catalog.segment.CategoryEntity;
-import dev.springbox.catalog.segment.CategoryStatus;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-public final class CatalogDtos {
+public final class ProductDtos {
 
-    private CatalogDtos() {
+    private ProductDtos() {
     }
 
-    public record CategoryResource(UUID id, UUID segmentId, String name, String slug, int sortOrder) {
-    }
-
-    public record AdminCategoryResource(
-            UUID id,
+    public record ProductSearchFilter(
+            String q,
+            UUID categoryId,
             UUID segmentId,
-            String segmentName,
-            String name,
-            String slug,
-            int sortOrder,
-            CategoryStatus status,
-            String createdBySub
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Boolean inStock,
+            String sort,
+            String cursor,
+            Integer limit
     ) {
-        public static AdminCategoryResource from(CategoryEntity entity, String segmentName) {
-            return new AdminCategoryResource(
-                    entity.getId(),
-                    entity.getSegmentId(),
-                    segmentName,
-                    entity.getName(),
-                    entity.getSlug(),
-                    entity.getSortOrder(),
-                    entity.getStatus(),
-                    entity.getCreatedBySub()
-            );
+        public ProductSearchFilter {
+            if (sort == null || sort.isBlank()) {
+                sort = "newest";
+            }
+            if (limit == null) {
+                limit = 20;
+            }
         }
-    }
 
-    public record SegmentResource(UUID id, String name, String slug, int sortOrder, List<CategoryResource> categories) {
+        public int effectiveLimit() {
+            return limit != null ? limit : 20;
+        }
     }
 
     public record CursorPageResponse<T>(List<T> items, String nextCursor, boolean hasNext) {
-    }
-
-    public record ProductMediaResource(UUID id, String s3Key, String url, MediaType mediaType, boolean isMain, int sortOrder) {
-        public static ProductMediaResource from(ProductMediaEntity entity) {
-            return new ProductMediaResource(
-                    entity.getId(),
-                    entity.getS3Key(),
-                    entity.getUrl(),
-                    entity.getMediaType(),
-                    entity.isMain(),
-                    entity.getSortOrder()
-            );
-        }
     }
 
     public record ProductResource(
@@ -99,5 +83,26 @@ public final class CatalogDtos {
                     entity.getCreatedAt()
             );
         }
+    }
+
+    public record CreateProductRequest(
+            @NotNull UUID categoryId,
+            @NotBlank String title,
+            String description,
+            @NotNull @DecimalMin("0.0") BigDecimal price,
+            @Min(0) int stockQuantity,
+            Map<String, String> attributes
+    ) {
+    }
+
+    public record UpdateProductRequest(
+            UUID categoryId,
+            String title,
+            String description,
+            @DecimalMin("0.0") BigDecimal price,
+            @Min(0) Integer stockQuantity,
+            Map<String, String> attributes,
+            ProductStatus status
+    ) {
     }
 }

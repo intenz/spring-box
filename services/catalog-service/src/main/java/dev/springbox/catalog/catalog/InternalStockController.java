@@ -1,6 +1,6 @@
 package dev.springbox.catalog.catalog;
 
-import dev.springbox.catalog.dto.CatalogRequests.StockAdjustmentRequest;
+import dev.springbox.catalog.dto.StockDtos.StockAdjustmentRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;

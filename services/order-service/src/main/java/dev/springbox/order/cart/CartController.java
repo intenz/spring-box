@@ -1,6 +1,7 @@
 package dev.springbox.order.cart;
 
-import dev.springbox.order.cart.CartService.CartResponse;
+import dev.springbox.order.dto.CartDtos.CartResponse;
+import dev.springbox.order.dto.CartDtos.UpdateCartItemRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import java.util.UUID;
@@ -52,8 +53,5 @@ public class CartController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void clearCart(@AuthenticationPrincipal Jwt jwt) {
         cartService.clearCart(jwt.getSubject());
-    }
-
-    public record UpdateCartItemRequest(@Min(1) int quantity) {
     }
 }

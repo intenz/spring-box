@@ -1,8 +1,9 @@
 package dev.springbox.order.order;
 
-import dev.springbox.order.order.OrderService.CreateOrderRequest;
-import dev.springbox.order.order.OrderService.CreateOrderResult;
-import dev.springbox.order.order.OrderService.OrderResponse;
+import dev.springbox.order.dto.OrderDtos.CreateOrderRequest;
+import dev.springbox.order.dto.OrderDtos.CreateOrderResult;
+import dev.springbox.order.dto.OrderDtos.OrderResponse;
+import dev.springbox.order.dto.OrderDtos.PaymentResultRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -96,8 +97,5 @@ public class OrderController {
     private boolean isAdmin(Authentication authentication) {
         return authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-    }
-
-    public record PaymentResultRequest(boolean succeeded) {
     }
 }

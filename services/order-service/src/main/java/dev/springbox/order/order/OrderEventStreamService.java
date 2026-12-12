@@ -1,6 +1,6 @@
 package dev.springbox.order.order;
 
-import dev.springbox.order.order.OrderService.OrderResponse;
+import dev.springbox.order.dto.OrderDtos.OrderResponse;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;

@@ -4,6 +4,11 @@ import dev.springbox.order.cart.CartService;
 import dev.springbox.order.client.CatalogClient;
 import dev.springbox.order.client.CatalogClient.CatalogProduct;
 import dev.springbox.order.client.CatalogClient.StockItem;
+import dev.springbox.order.config.ApiException;
+import dev.springbox.order.dto.OrderDtos.CreateOrderRequest;
+import dev.springbox.order.dto.OrderDtos.CreateOrderResult;
+import dev.springbox.order.dto.OrderDtos.OrderItemResponse;
+import dev.springbox.order.dto.OrderDtos.OrderResponse;
 import dev.springbox.order.outbox.OutboxEventEntity;
 import dev.springbox.order.outbox.OutboxEventRepository;
 import dev.springbox.order.saga.TemporalConfig.OrderSagaStarter;
@@ -80,7 +85,7 @@ public class OrderService {
 
         Map<UUID, Integer> rawCart = cartService.getRawCart(buyerSub);
         if (rawCart.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cart is empty");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "CART_EMPTY", "Cart is empty");
         }
 
         List<StockItem> stockItems = new ArrayList<>();
@@ -165,7 +170,7 @@ public class OrderService {
         boolean isSeller = order.getItems().stream()
                 .anyMatch(item -> item.getSellerSub().equals(requesterSub));
         if (!isAdmin && !isBuyer && !isSeller) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to order " + orderId);
+            throw new ApiException(HttpStatus.FORBIDDEN, "ORDER_ACCESS_DENIED", "Access denied to order " + orderId);
         }
         return OrderResponse.from(order);
     }
@@ -174,11 +179,12 @@ public class OrderService {
     public OrderResponse cancelOrder(UUID orderId, String requesterSub, boolean isAdmin, String bearerToken) {
         OrderEntity order = findOrderOrThrow(orderId);
         if (!isAdmin && !order.getBuyerSub().equals(requesterSub)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the order owner or admin can cancel");
+            throw new ApiException(HttpStatus.FORBIDDEN, "ORDER_ACCESS_DENIED", "Only the order owner or admin can cancel");
         }
         if (NON_CANCELLABLE_STATUSES.contains(order.getStatus())) {
-            throw new ResponseStatusException(
+            throw new ApiException(
                     HttpStatus.CONFLICT,
+                    "ORDER_CANNOT_CANCEL",
                     "Order cannot be cancelled in status " + order.getStatus()
             );
         }
@@ -258,10 +264,10 @@ public class OrderService {
         boolean ownsItem = order.getItems().stream()
                 .anyMatch(item -> item.getSellerSub().equals(sellerSub));
         if (!isAdmin && !ownsItem) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Seller does not own items in this order");
+            throw new ApiException(HttpStatus.FORBIDDEN, "ORDER_ACCESS_DENIED", "Seller does not own items in this order");
         }
         if (order.getStatus() == OrderStatus.CANCELLED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cancelled order cannot be updated");
+            throw new ApiException(HttpStatus.CONFLICT, "ORDER_ALREADY_CANCELLED", "Cancelled order cannot be updated");
         }
 
         order.setStatus(targetStatus);
@@ -307,72 +313,5 @@ public class OrderService {
             String status,
             List<OrderItemResponse> items
     ) {
-    }
-
-    public record CreateOrderRequest(
-            @jakarta.validation.constraints.NotBlank String shippingAddress,
-            @jakarta.validation.constraints.NotBlank String recipientName,
-            @jakarta.validation.constraints.NotBlank String recipientPhone,
-            @jakarta.validation.constraints.NotNull PaymentMethod paymentMethod
-    ) {
-    }
-
-    public record CreateOrderResult(OrderResponse order, boolean created) {
-    }
-
-    public record OrderItemResponse(
-            UUID id,
-            UUID productId,
-            String sellerSub,
-            String titleSnapshot,
-            BigDecimal priceSnapshot,
-            int quantity,
-            BigDecimal lineTotal
-    ) {
-        public static OrderItemResponse from(OrderItemEntity entity) {
-            return new OrderItemResponse(
-                    entity.getId(),
-                    entity.getProductId(),
-                    entity.getSellerSub(),
-                    entity.getTitleSnapshot(),
-                    entity.getPriceSnapshot(),
-                    entity.getQuantity(),
-                    entity.getLineTotal()
-            );
-        }
-    }
-
-    public record OrderResponse(
-            UUID id,
-            String buyerSub,
-            OrderStatus status,
-            BigDecimal totalAmount,
-            String currency,
-            String shippingAddress,
-            String recipientName,
-            String recipientPhone,
-            PaymentMethod paymentMethod,
-            String idempotencyKey,
-            List<OrderItemResponse> items,
-            Instant createdAt,
-            Instant updatedAt
-    ) {
-        public static OrderResponse from(OrderEntity entity) {
-            return new OrderResponse(
-                    entity.getId(),
-                    entity.getBuyerSub(),
-                    entity.getStatus(),
-                    entity.getTotalAmount(),
-                    entity.getCurrency(),
-                    entity.getShippingAddress(),
-                    entity.getRecipientName(),
-                    entity.getRecipientPhone(),
-                    entity.getPaymentMethod(),
-                    entity.getIdempotencyKey(),
-                    entity.getItems().stream().map(OrderItemResponse::from).toList(),
-                    entity.getCreatedAt(),
-                    entity.getUpdatedAt()
-            );
-        }
     }
 }

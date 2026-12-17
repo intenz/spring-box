@@ -25,6 +25,13 @@ spring:
       port: ${REDIS_PORT:6379}
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  cloud:
+    discovery:
+      client:
+        simple:
+          instances:
+            catalog-service:
+              - uri: ${CATALOG_SERVICE_URL:http://localhost:8082}
 
 app:
   catalog:

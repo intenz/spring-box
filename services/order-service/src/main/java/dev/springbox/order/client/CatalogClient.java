@@ -1,69 +1,50 @@
 package dev.springbox.order.client;
 
+import dev.springbox.order.config.ApiException;
+import feign.FeignException;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.server.ResponseStatusException;
 
 @Component
 public class CatalogClient {
 
-    private final RestClient restClient;
+    private final CatalogFeignClient feignClient;
 
-    public CatalogClient(@Value("${CATALOG_SERVICE_URL:http://localhost:8082}") String baseUrl) {
-        this.restClient = RestClient.builder()
-                .baseUrl(baseUrl)
-                .build();
+    public CatalogClient(CatalogFeignClient feignClient) {
+        this.feignClient = feignClient;
     }
 
     public CatalogProduct getProduct(UUID productId) {
         try {
-            CatalogProduct product = restClient.get()
-                    .uri("/api/v1/catalog/products/{id}", productId)
-                    .retrieve()
-                    .body(CatalogProduct.class);
+            CatalogProduct product = feignClient.getProduct(productId);
             if (product == null) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found: " + productId);
+                throw new ApiException(HttpStatus.NOT_FOUND, "PRODUCT_NOT_FOUND", "Product not found: " + productId);
             }
             return product;
-        } catch (HttpClientErrorException.NotFound ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found: " + productId);
+        } catch (FeignException.NotFound ex) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "PRODUCT_NOT_FOUND", "Product not found: " + productId);
         }
     }
 
     public void reserveStock(String bearerToken, List<StockItem> items) {
         try {
-            var requestSpec = restClient.post()
-                    .uri("/api/v1/internal/stock/reserve")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(new StockAdjustRequest(items));
-            if (bearerToken != null && !bearerToken.isBlank()) {
-                requestSpec.header(HttpHeaders.AUTHORIZATION, "Bearer " + bearerToken);
-            }
-            requestSpec.retrieve().toBodilessEntity();
-        } catch (HttpClientErrorException.Conflict ex) {
-            String detail = ex.getResponseBodyAsString();
+            feignClient.reserveStock(formatBearer(bearerToken), new StockAdjustRequest(items));
+        } catch (FeignException.Conflict ex) {
+            String detail = ex.contentUTF8();
             String msg = (detail != null && !detail.isBlank()) ? detail : "Insufficient stock";
-            throw new ResponseStatusException(HttpStatus.CONFLICT, msg);
+            throw new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_STOCK", msg);
         }
     }
 
     public void releaseStock(String bearerToken, List<StockItem> items) {
-        var requestSpec = restClient.post()
-                .uri("/api/v1/internal/stock/release")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(new StockAdjustRequest(items));
-        if (bearerToken != null && !bearerToken.isBlank()) {
-            requestSpec.header(HttpHeaders.AUTHORIZATION, "Bearer " + bearerToken);
-        }
-        requestSpec.retrieve().toBodilessEntity();
+        feignClient.releaseStock(formatBearer(bearerToken), new StockAdjustRequest(items));
+    }
+
+    private String formatBearer(String bearerToken) {
+        return (bearerToken != null && !bearerToken.isBlank()) ? "Bearer " + bearerToken : null;
     }
 
     public record CatalogMedia(

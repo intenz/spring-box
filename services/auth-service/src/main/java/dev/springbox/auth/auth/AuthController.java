@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,9 +27,14 @@ import org.springframework.web.server.ResponseStatusException;
 public class AuthController {
 
     private final AuthProvider authProvider;
+    private final boolean cookieSecure;
 
-    public AuthController(AuthProvider authProvider) {
+    public AuthController(
+            AuthProvider authProvider,
+            @Value("${app.cookie.secure:false}") boolean cookieSecure
+    ) {
         this.authProvider = authProvider;
+        this.cookieSecure = cookieSecure;
     }
 
     @PostMapping("/register")
@@ -71,14 +77,15 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(HttpServletResponse response) {
         response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from("springbox_access_token", "")
-                .httpOnly(true).path("/").sameSite("Lax").maxAge(0).build().toString());
+                .httpOnly(true).secure(cookieSecure).path("/").sameSite("Lax").maxAge(0).build().toString());
         response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from("springbox_refresh_token", "")
-                .httpOnly(true).path("/api/v1/auth").sameSite("Lax").maxAge(0).build().toString());
+                .httpOnly(true).secure(cookieSecure).path("/api/v1/auth").sameSite("Lax").maxAge(0).build().toString());
     }
 
     private void addAuthCookies(HttpServletResponse response, AuthTokensResource tokens) {
         response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from("springbox_access_token", tokens.accessToken())
                 .httpOnly(true)
+                .secure(cookieSecure)
                 .path("/")
                 .sameSite("Lax")
                 .maxAge(tokens.expiresInSeconds())
@@ -86,6 +93,7 @@ public class AuthController {
         if (tokens.refreshToken() != null) {
             response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from("springbox_refresh_token", tokens.refreshToken())
                     .httpOnly(true)
+                    .secure(cookieSecure)
                     .path("/api/v1/auth")
                     .sameSite("Lax")
                     .maxAge(30L * 24 * 3600)

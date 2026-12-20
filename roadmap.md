@@ -52,8 +52,8 @@
 - **Функціонал:** Внутрішня система заявок на оплату (без зовнішнього Stripe API), оркестрація Saga-процесу (резерв → очікування оплати → підтвердження/компенсація), миттєві оновлення статусів замовлень у реальному часі.
 - **Паттерни та технології:** **Multi-Step Processes** (**Temporal** Saga), **Real-Time Updates** (SSE / WebSockets поверх Kafka).
 
-## Етап 7: Продакшн-деплой на AWS
-- **Статус:** Deferred *(відкладено за рішенням користувача; план збережено у `specs/stage-7-aws-production-deploy.md`)*
+## Етап 7: Продакшн-деплой на AWS та CI/CD
+- **Статус:** Released (`specs/stage-7-aws-production-deploy.md` — Dockerfiles, GitHub Actions `dev`/`stage`/`prod`, Terraform AWS IaC з безкоштовним `*.cloudfront.net` HTTPS, `COOKIE_SECURE` та CORS)
 - **Функціонал:** Повний деплой мікросервісів і фронтенду у продакшн.
 - **AWS-інфраструктура:** AWS API Gateway / ALB + ECS/EKS, RDS (PostgreSQL), ElastiCache (Redis), S3 + CloudFront, MSK (Kafka), HTTPS та CI/CD.
 

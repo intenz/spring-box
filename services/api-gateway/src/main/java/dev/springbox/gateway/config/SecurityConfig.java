@@ -30,6 +30,16 @@ public class SecurityConfig {
 
     public static final String ACCESS_TOKEN_COOKIE = "springbox_access_token";
 
+    private final List<String> allowedOrigins;
+
+    public SecurityConfig(
+            @org.springframework.beans.factory.annotation.Value(
+                    "${app.cors.allowed-origins:http://localhost:3000,http://localhost:5173,https://*.cloudfront.net}"
+            ) List<String> allowedOrigins
+    ) {
+        this.allowedOrigins = allowedOrigins;
+    }
+
     @Bean
     public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
         return http
@@ -82,7 +92,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:3000", "http://localhost:5173"));
+        config.setAllowedOriginPatterns(allowedOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

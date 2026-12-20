@@ -53,6 +53,12 @@
 - **Паттерни та технології:** **Multi-Step Processes** (**Temporal** Saga), **Real-Time Updates** (SSE / WebSockets поверх Kafka).
 
 ## Етап 7: Продакшн-деплой на AWS
-- **Статус:** Pending Release (`specs/stage-7-aws-production-deploy.md`)
+- **Статус:** Deferred *(відкладено за рішенням користувача; план збережено у `specs/stage-7-aws-production-deploy.md`)*
 - **Функціонал:** Повний деплой мікросервісів і фронтенду у продакшн.
 - **AWS-інфраструктура:** AWS API Gateway / ALB + ECS/EKS, RDS (PostgreSQL), ElastiCache (Redis), S3 + CloudFront, MSK (Kafka), HTTPS та CI/CD.
+
+## Етап 8: OpenTelemetry, Структуроване Логування та Grafana Телеметрія
+- **Статус:** Released (`specs/stage-8-opentelemetry-logging-grafana.md`)
+- **Сервіси:** Усі 6 Java-сервісів (`api-gateway`, `auth-service`, `catalog-service`, `order-service`, `interaction-service`, `payment-service`) + `compose.yaml` + `infra/grafana/`
+- **Функціонал:** Наскрізний розподілений трейсинг запитів (HTTP, Feign, Kafka), централізоване структуроване логування з `traceId`/`spanId`, кореляція Logs ↔ Traces ↔ Metrics та готові дашборди в Grafana для діагностики збоїв і затримок.
+- **Паттерни та технології:** **Distributed Tracing (OpenTelemetry + Micrometer Tracing + Grafana Tempo)**, **Structured Logging (Loki)**, **Prometheus + Grafana Dashboards**.

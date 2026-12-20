@@ -1,0 +1,134 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target deployment environment
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - stage
+          - prod
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  resolve-target:
+    name: Resolve Target Environment
+    runs-on: ubuntu-latest
+    outputs:
+      env: ${{ steps.set-env.outputs.env }}
+    steps:
+      - id: set-env
+        run: |
+          TARGET="${{ github.event.inputs.environment || 'dev' }}"
+          echo "env=${TARGET}" >> "$GITHUB_OUTPUT"
+
+  build-java-images:
+    name: Build & Push ${{ matrix.service }}
+    needs: resolve-target
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - api-gateway
+          - auth-service
+          - catalog-service
+          - order-service
+          - interaction-service
+          - payment-service
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/Dockerfile
+          push: true
+          build-args: |
+            SERVICE_NAME=${{ matrix.service }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/springbox-${{ matrix.service }}:${{ needs.resolve-target.outputs.env }}-${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/springbox-${{ matrix.service }}:${{ needs.resolve-target.outputs.env }}-latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  build-frontend-image:
+    name: Build & Push frontend
+    needs: resolve-target
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: frontend/Dockerfile
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_BASE_URL=${{ vars.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080/api/v1' }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/springbox-frontend:${{ needs.resolve-target.outputs.env }}-${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/springbox-frontend:${{ needs.resolve-target.outputs.env }}-latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to ${{ needs.resolve-target.outputs.env }}
+    needs: [resolve-target, build-java-images, build-frontend-image]
+    runs-on: ubuntu-latest
+    environment: ${{ needs.resolve-target.outputs.env }}
+    steps:
+      - name: Trigger deployment webhook (if configured)
+        env:
+          DEPLOY_WEBHOOK_URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          TARGET_ENV: ${{ needs.resolve-target.outputs.env }}
+        run: |
+          if [ -n "$DEPLOY_WEBHOOK_URL" ]; then
+            curl -fsSL -X POST "$DEPLOY_WEBHOOK_URL" \
+              -H "Authorization: Bearer ${DEPLOY_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "{\"environment\":\"${TARGET_ENV}\",\"sha\":\"${GITHUB_SHA}\"}"
+          else
+            echo "No DEPLOY_WEBHOOK_URL secret configured for ${TARGET_ENV}; images are published to GHCR."
+          fi
+
+      - name: Write deployment summary
+        run: |
+          echo "### Spring Box Deployment (${{ needs.resolve-target.outputs.env }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Commit: \`${GITHUB_SHA}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Tag: \`${{ needs.resolve-target.outputs.env }}-${GITHUB_SHA}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Registry: \`ghcr.io/${{ github.repository_owner }}/springbox-*\`" >> "$GITHUB_STEP_SUMMARY"

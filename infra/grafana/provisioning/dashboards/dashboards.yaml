@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: Spring Box Dashboards
+    orgId: 1
+    folder: Spring Box
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /etc/grafana/provisioning/dashboards

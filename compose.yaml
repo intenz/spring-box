@@ -103,6 +103,17 @@ services:
     ports:
       - "3100:3100"
 
+  tempo:
+    image: grafana/tempo:latest
+    container_name: springbox-tempo
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./infra/tempo/tempo.yaml:/etc/tempo.yaml:ro
+    ports:
+      - "3200:3200"
+      - "4317:4317"
+      - "4318:4318"
+
   grafana:
     image: grafana/grafana:latest
     container_name: springbox-grafana
@@ -113,6 +124,7 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: admin
     volumes:
       - ./infra/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./infra/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
 
   payment-db:
     image: postgres:16-alpine

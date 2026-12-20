@@ -1,0 +1,7 @@
+.git
+.github
+**/target
+frontend/node_modules
+frontend/.next
+**/*.log
+.env

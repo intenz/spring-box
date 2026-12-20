@@ -21,6 +21,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiErrorResponse> handleApiException(ApiException ex) {
+        log.warn("API exception status={} errorCode={} message={}", ex.getStatus().value(), ex.getErrorCode(), ex.getMessage());
         return ResponseEntity.status(ex.getStatus())
                 .body(ApiErrorResponse.of(ex.getStatus().value(), ex.getErrorCode(), ex.getMessage()));
     }
@@ -29,6 +30,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleResponseStatus(ResponseStatusException ex) {
         String message = ex.getReason() != null ? ex.getReason() : ex.getStatusCode().toString();
         String errorCode = mapStatusToCode(ex.getStatusCode().value());
+        log.warn("HTTP status exception status={} errorCode={} message={}", ex.getStatusCode().value(), errorCode, message);
         return ResponseEntity.status(ex.getStatusCode())
                 .body(ApiErrorResponse.of(ex.getStatusCode().value(), errorCode, message));
     }
@@ -43,6 +45,7 @@ public class GlobalExceptionHandler {
                 .findFirst()
                 .map(err -> err.getField() + ": " + err.getDefaultMessage())
                 .orElse("Validation failed");
+        log.warn("Validation failed errorCode=VALIDATION_ERROR message={}", message);
         return ResponseEntity.badRequest()
                 .body(ApiErrorResponse.validation(message, fieldErrors));
     }

@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+set -eu
+
+echo "[pre-commit] Running TypeScript typecheck..."
+./frontend/node_modules/.bin/tsc -p ./frontend/tsconfig.json --noEmit
+
+echo "[pre-commit] Running Maven test-compile..."
+mvn -o -q test-compile

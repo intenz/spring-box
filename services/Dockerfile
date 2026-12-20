@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
-FROM maven:3.9.9-eclipse-temurin-27-alpine AS build
+FROM eclipse-temurin:27-jdk-alpine AS build
 ARG SERVICE_NAME
 WORKDIR /workspace
+
+RUN apk add --no-cache maven
 
 COPY pom.xml ./
 COPY services/api-gateway/pom.xml services/api-gateway/

@@ -24,8 +24,8 @@ jobs:
       - name: Run Maven tests
         run: mvn -B test
 
-  frontend-check:
-    name: Frontend Typecheck & Build
+  frontend-and-e2e:
+    name: Frontend Build & Playwright E2E
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -49,3 +49,9 @@ jobs:
 
       - name: Next.js production build
         run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests (all 13 pages)
+        run: npm run test:e2e

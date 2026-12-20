@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+set -eu
+
+echo "[pre-push] Running Maven tests across all 6 services..."
+mvn -o test
+
+echo "[pre-push] Running Playwright E2E tests for all 13 pages..."
+npm --prefix ./frontend run test:e2e

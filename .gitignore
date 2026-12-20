@@ -38,6 +38,8 @@ build/
 **/.next/
 **/out/
 **/.turbo/
+**/test-results/
+**/playwright-report/
 **/dist/
 **/coverage/
 .env

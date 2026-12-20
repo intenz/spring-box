@@ -62,3 +62,8 @@
 - **Сервіси:** Усі 6 Java-сервісів (`api-gateway`, `auth-service`, `catalog-service`, `order-service`, `interaction-service`, `payment-service`) + `compose.yaml` + `infra/grafana/`
 - **Функціонал:** Наскрізний розподілений трейсинг запитів (HTTP, Feign, Kafka), централізоване структуроване логування з `traceId`/`spanId`, кореляція Logs ↔ Traces ↔ Metrics та готові дашборди в Grafana для діагностики збоїв і затримок.
 - **Паттерни та технології:** **Distributed Tracing (OpenTelemetry + Micrometer Tracing + Grafana Tempo)**, **Structured Logging (Loki)**, **Prometheus + Grafana Dashboards**.
+
+## Етап 9: Повне тестування перед білдом, E2E на кожну сторінку та Git Hooks
+- **Статус:** Released (`specs/stage-9-testing-e2e-hooks.md`)
+- **Модулі:** `services/*`, `frontend/e2e/`, `.github/workflows/`, `.githooks/`
+- **Функціонал:** Обов'язковий прогін усіх тестів перед кожним білдом/деплоєм у GitHub Actions, Playwright E2E тести для всіх 13 сторінок фронтенду та локальні git-хуки `pre-commit` / `pre-push`.

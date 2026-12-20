@@ -54,3 +54,9 @@ build/
 .DS_Store
 *.log
 npm-debug.log*
+
+### Terraform ###
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars

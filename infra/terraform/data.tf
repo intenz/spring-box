@@ -6,7 +6,7 @@ resource "aws_db_subnet_group" "main" {
 resource "aws_db_instance" "postgres" {
   identifier             = "springbox-${var.environment}-postgres"
   engine                 = "postgres"
-  engine_version         = "16.4"
+  engine_version         = "16"
   instance_class         = "db.t4g.micro"
   allocated_storage      = 20
   db_name                = "springbox"

@@ -1,6 +1,11 @@
 output "free_https_url" {
   description = "Free AWS-managed HTTPS domain via CloudFront (*.cloudfront.net)"
-  value       = "https://${aws_cloudfront_distribution.main.domain_name}"
+  value       = var.enable_cloudfront ? "https://${aws_cloudfront_distribution.main[0].domain_name}" : null
+}
+
+output "alb_url" {
+  description = "Free AWS Application Load Balancer URL"
+  value       = "http://${aws_lb.main.dns_name}"
 }
 
 output "alb_dns_name" {

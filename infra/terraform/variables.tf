@@ -32,3 +32,9 @@ variable "s3_media_bucket" {
   type        = string
   default     = "amzn-s3-box-spring"
 }
+
+variable "enable_cloudfront" {
+  description = "Whether to create a CloudFront distribution (requires AWS account verification)"
+  type        = bool
+  default     = false
+}

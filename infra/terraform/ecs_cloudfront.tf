@@ -72,6 +72,7 @@ resource "aws_lb_listener_rule" "api" {
 
 # Free AWS-managed HTTPS domain (*.cloudfront.net) in front of the ALB
 resource "aws_cloudfront_distribution" "main" {
+  count           = var.enable_cloudfront ? 1 : 0
   enabled         = true
   comment         = "Spring Box (${var.environment}) - Free AWS CloudFront HTTPS domain"
   is_ipv6_enabled = true
